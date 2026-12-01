@@ -93,7 +93,11 @@ What frank-sdk does now, and what stayed Duke's:
   and switched on core 0 (`driver_frank_open`; the I2S interrupt belongs to
   the calling core), the mixer held off meanwhile. MultiVoc still mixes on
   core 1 at 49716 Hz; HDMI's 44.1 kHz gets the divisions stepped with linear
-  interpolation (frank-idtech1's). The volume and the stereo mode are applied
+  interpolation (frank-idtech1's). The mixing goes one short step a call
+  of core 1's loop (MultiVoc's division, the music 32 samples at a time, 64
+  frames into the ring), the next division prepared while the last plays:
+  VGA over HSTX refills its 8-row ring in that same loop, about 0.5 ms of
+  slack, and a whole division mixed at once displaced rows. The volume and the stereo mode are applied
   on the way into the ring. The ring is 4096 frames or 2048 (Boards).
 - **Input (`frlayer.c`):** frank/input.h's keys (HID usages: Duke's table to
   Build scancodes), with a typematic repeat of our own (frank-sdk has none);

@@ -54,6 +54,12 @@ static volatile bool out_hold, out_busy;   /* the mixer kept off / inside its lo
 static volatile uint32_t out_volume = 128; /* 256ths */
 static volatile int out_stereo;            /* 0 stereo, 1 swapped, 2 mono */
 static uint32_t mix_pos;                   /* 16.16 frames into the playing division */
+/* the stepwise mixing (driver_frank_service) */
+#define OPL_STEP 32                        /* music frames a step */
+static int play_div;                       /* the division being played */
+static int prep_div;                       /* the next one, being prepared */
+static int prep_opl = -1;                  /* frames of music added to it; -1: MultiVoc's mix not done */
+static bool prep_ready;
 static uint32_t mix_step = 1u << 16;       /* 16.16 division frames per output frame */
 
 int driver_frank_open(int out, int fallback) {
@@ -123,6 +129,9 @@ int FrankDrv_PCM_BeginPlayback(char *BufferStart, int BufferSize, int NumDivisio
     /* Prime the first division, as the SDL driver does. */
     MixCallBack();
     mix_pos = 0;
+    play_div = 0;          /* the division primed above plays first */
+    prep_opl = -1;
+    prep_ready = false;
     FrankDrv_PCM_Unlock();
     Playing = 1;
     return 0;
@@ -185,19 +194,40 @@ static void add_tone(int16_t *pcm, uint32_t frames) {
     }
 }
 
-/* The next division: MultiVoc's, the music added */
-static void next_division(void) {
-    FrankDrv_PCM_Lock();
-    MixCallBack();
-    if (++MixBufferCurrent >= MixBufferCount) MixBufferCurrent = 0;
-    FrankDrv_PCM_Unlock();
-    int16_t *d = (int16_t *)(MixBuffer + MixBufferCurrent * MixBufferSize);
-    if (!(frank_mix_mask & 1)) memset(d, 0, (size_t)MixBufferSize);
-    if (frank_mix_mask & 2) opl_frank_mix(d, (uint32_t)MixBufferSize / 4u);
-    if (tone_left) add_tone(d, (uint32_t)MixBufferSize / 4u);
+/* The mixing, one short step a call: core 1's loop also feeds VGA over
+ * HSTX (DispHSTX), which refills a ring of 8 rows ahead of the scan line
+ * between our calls, about half a millisecond of slack: a whole division
+ * mixed in one go (MultiVoc's voices, then 256 samples of OPL) outlasted it
+ * and rows came out stale. So the next division is prepared step by step
+ * (MultiVoc's mix, the music 32 samples at a time) while the one before it
+ * plays, and the ring takes 64 frames a call. On HDMI it is the same work,
+ * cut finer. */
+
+/* One step of the next division's preparation. */
+static void prepare_step(void) {
+    const uint32_t frames = (uint32_t)MixBufferSize / 4u;
+    if (prep_opl < 0) {
+        FrankDrv_PCM_Lock();
+        MixCallBack();
+        if (++MixBufferCurrent >= MixBufferCount) MixBufferCurrent = 0;
+        prep_div = MixBufferCurrent;
+        FrankDrv_PCM_Unlock();
+        if (!(frank_mix_mask & 1)) memset(MixBuffer + prep_div * MixBufferSize, 0, (size_t)MixBufferSize);
+        prep_opl = 0;
+        return;
+    }
+    int16_t *d = (int16_t *)(MixBuffer + prep_div * MixBufferSize);
+    if ((frank_mix_mask & 2) && (uint32_t)prep_opl < frames) {
+        const uint32_t n = frames - (uint32_t)prep_opl < OPL_STEP ? frames - (uint32_t)prep_opl : OPL_STEP;
+        opl_frank_mix(d + prep_opl * 2, n);
+        prep_opl += (int)n;
+        return;
+    }
+    if (tone_left) add_tone(d, frames);
+    prep_ready = true;
 }
 
-/* Core 1's idle loop: keep the ring topped up. Returns true if it mixed. */
+/* Core 1's idle loop: one step. Returns true if it did something. */
 bool driver_frank_service(void) {
     if (!Playing || !MixCallBack || out_hold || out_kind < 0) return false;
     out_busy = true;
@@ -206,40 +236,49 @@ bool driver_frank_service(void) {
         out_busy = false;
         return false;
     }
-    bool did = false;
+    if (!prep_ready) {
+        prepare_step();
+        out_busy = false;
+        return true;
+    }
+    if (frank_audio_free() < 64) {
+        out_busy = false;
+        return false;
+    }
     const uint32_t frames = (uint32_t)MixBufferSize / 4u, end = frames << 16;
     const uint32_t step = mix_step;
     const int vol = (int)out_volume, stereo = out_stereo;
     uint32_t out[64];
-    while (Playing && frank_audio_free() >= 64) {
-        for (int k = 0; k < 64; k++) {
-            if (mix_pos >= end) {
-                next_division();
-                mix_pos -= end;
-            }
-            const int16_t *d = (const int16_t *)(MixBuffer + MixBufferCurrent * MixBufferSize);
-            const uint32_t i = mix_pos >> 16;
-            int l = d[i * 2], r = d[i * 2 + 1];
-            if (step != 1u << 16 && i + 1 < frames) {
-                const int f = (int)((mix_pos & 0xffff) >> 1);
-                l += ((d[i * 2 + 2] - l) * f) >> 15;
-                r += ((d[i * 2 + 3] - r) * f) >> 15;
-            }
-            l = (l * vol) >> 8;
-            r = (r * vol) >> 8;
-            if (stereo == 1) {
-                const int t = l;
-                l = r;
-                r = t;
-            } else if (stereo == 2) {
-                l = r = (l + r) >> 1;
-            }
-            out[k] = (uint16_t)l | (uint32_t)(uint16_t)r << 16;
-            mix_pos += step;
+    int k = 0;
+    for (; k < 64; k++) {
+        if (mix_pos >= end) {
+            if (!prep_ready) break;   /* the next one is prepared from the next call on */
+            play_div = prep_div;
+            prep_ready = false;
+            prep_opl = -1;
+            mix_pos -= end;
         }
-        frank_audio_write(out, 64);
-        did = true;
+        const int16_t *d = (const int16_t *)(MixBuffer + play_div * MixBufferSize);
+        const uint32_t i = mix_pos >> 16;
+        int l = d[i * 2], r = d[i * 2 + 1];
+        if (step != 1u << 16 && i + 1 < frames) {
+            const int f = (int)((mix_pos & 0xffff) >> 1);
+            l += ((d[i * 2 + 2] - l) * f) >> 15;
+            r += ((d[i * 2 + 3] - r) * f) >> 15;
+        }
+        l = (l * vol) >> 8;
+        r = (r * vol) >> 8;
+        if (stereo == 1) {
+            const int t = l;
+            l = r;
+            r = t;
+        } else if (stereo == 2) {
+            l = r = (l + r) >> 1;
+        }
+        out[k] = (uint16_t)l | (uint32_t)(uint16_t)r << 16;
+        mix_pos += step;
     }
+    if (k) frank_audio_write(out, (unsigned)k);
     out_busy = false;
-    return did;
+    return true;
 }
