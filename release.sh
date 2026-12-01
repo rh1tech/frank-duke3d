@@ -10,6 +10,7 @@
 #
 # Usage: ./release.sh [VERSION] [--publish]
 #   VERSION    e.g. "1.00"; asked for when omitted (default: the next minor)
+#   CHANGES="..." (environment): the release's changes, a Markdown list for its notes
 #   --publish  also tag vVERSION, push the tag and create a GitHub release
 #              with the UF2s (gh CLI); without it the files stay in release/
 #
@@ -17,8 +18,8 @@
 # variant of tools/release_matrix.sh (frank-idtech1's boards and outputs:
 # M1 M2 NA NB FZ FN Z0 PC TW AF OL on HDMI, VGA on M1/M2/PC, composite on
 # M2; overclocked and not). All on frank-sdk, the USB port a
-# keyboard/mouse/gamepad host. The M2 HDMI build runs on hardware; the others
-# are built, not run.
+# keyboard/mouse/gamepad host. The M2 builds (HDMI, VGA, composite) run on
+# hardware; the others are built, not run.
 # No game data is included: the player copies DUKE3D.GRP (Atomic Edition,
 # registered or shareware) to /duke3d on the SD card.
 #
@@ -137,8 +138,13 @@ if [[ $PUBLISH -eq 1 ]]; then
     TAG="v${VERSION_DOT}"
     NOTES="$RELEASE_DIR/notes_${VERSION}.md"
     cat > "$NOTES" <<NOTES_EOF
-Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI video, sound on HDMI or the board's DAC, OPL music, USB keyboard, mouse and gamepad, the F12 settings in the game's own look. Built on [frank-sdk](https://github.com/rh1tech/frank-sdk).
+Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI, VGA or composite video, sound on HDMI or the board's DAC, OPL music, USB keyboard, mouse and gamepad, the F12 settings in the game's own look. Built on [frank-sdk](https://github.com/rh1tech/frank-sdk).
 
+${CHANGES:+
+**Changes**
+
+${CHANGES}
+}
 **Firmware**
 
 \`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 378 (or 252) is not, for a board that does not take 504.
@@ -156,7 +162,7 @@ Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI video, so
 | \`af\` | Adafruit Fruit Jam |
 | \`ol\` | Olimex RP2350pc |
 
-Every board needs 8 MB of PSRAM. The M2 HDMI build is tested on hardware; the others are built, not run yet.
+Every board needs 8 MB of PSRAM. The M2 builds (HDMI, VGA, composite) are tested on hardware; the others are built, not run yet.
 
 **Install**
 
