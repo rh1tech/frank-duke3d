@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#
+# frank-duke3d — Duke Nukem 3D for RP2350
+#
+# Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
+# https://github.com/rh1tech/frank-duke3d
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# pre-commit — refuses AI-tool files (.claude/, CLAUDE.md, .cursor/,
+# AGENTS.md...) and Duke Nukem 3D's data (the GRP, RTS, demos, art, maps,
+# sounds) and built images in a commit: none of them belong in this
+# repository.
+
+set -uo pipefail
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -iE \
+    -e '(^|/)\.claude(/|$)' -e '(^|/)CLAUDE(\.local)?\.md$' -e '(^|/)AGENTS\.md$' -e '(^|/)GEMINI\.md$' \
+    -e '(^|/)\.cursor(/|$)' -e '(^|/)\.cursorrules$' -e '(^|/)\.aider' -e '(^|/)\.github/copilot' \
+    -e '(^|/)\.mcp\.json$' -e '(^|/)\.windsurf' -e '(^|/)\.clinerules' \
+    -e '\.(grp|rts|dmo|anm|voc|art|map|dat|wav|tmb|uf2|elf|zip)$')
+
+if [ -n "$bad" ]; then
+    echo "pre-commit: these files must not be committed:" >&2
+    echo "$bad" | sed 's/^/  /' >&2
+    echo "unstage them (git restore --staged FILE)" >&2
+    exit 1
+fi
+exit 0

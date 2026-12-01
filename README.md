@@ -1,0 +1,156 @@
+# frank-duke3d
+
+Duke Nukem 3D, 3D Realms' 1996 shooter, for a single RP2350 with 8 MB of
+PSRAM: the [FRANK](https://rh1.tech/projects/frank) M2 (the Murmulator 2.0
+pinout), FRANK Next's or Core 2's master chip. HDMI video, sound effects and
+FM music, and the game data on a microSD card. The board code is
+[frank-sdk](https://github.com/rh1tech/frank-sdk)'s (a submodule).
+Work in progress: it runs on the M2 (134-152 fps in the benchmark demos) and
+ran on FRANK Next's master before frank-sdk (146-199 fps); the Next and Core
+2 builds on frank-sdk are not tried yet.
+
+The game code is [JFDuke3D](https://github.com/jonof/jfduke3d) in BSzili's
+[Amiga flavour](https://github.com/BSzili/jfduke3d/tree/amiga), plain C on
+Jonathon Fowler's [JFBuild](https://github.com/jonof/jfbuild) and its classic
+software renderer. The engine, the sound library and the board code are
+[frank-shadowwarrior](https://github.com/rh1tech/frank-shadowwarrior)'s (by
+way of [frank-blood](https://github.com/rh1tech/frank-blood)), which runs
+Shadow Warrior on the same engine at about 77-103 fps.
+
+| | |
+|---|---|
+| ![The game, E1L1](screenshots/game1.png) | ![The game, E1L1](screenshots/game2.png) |
+| ![The title](screenshots/title.png) | ![The boot screen](screenshots/welcome.png) |
+
+This is a new port, not the earlier
+[murmduke32](https://github.com/rh1tech/frank-duke3d) one (Chocolate Duke3D
+on Ken Silverman's original engine).
+
+- 320x200 8-bit software rendering, shown doubled on 640x480 at 60 Hz HDMI
+- the whole game on one chip: core 0 runs the game and the renderer, core 1
+  the HDMI output, the sound mixer and the music
+- sound on HDMI or the board's DAC (I2S; on FRANK Next its codec's headphone
+  jack or speaker), switched in the settings while the game runs
+- music the DOS way: the MIDI tracks on an emulated OPL2 (Apogee's FM driver),
+  with the game's own timbre bank (`D3DTIMBR.TMB`)
+- USB keyboard, mouse and gamepad on the board's USB host port (the gamepad
+  in the game's classic or modern layout)
+- the Atomic Edition (1.4/1.5), registered 1.3d and shareware `DUKE3D.GRP`;
+  single player
+
+## The microSD card
+
+FAT32 or exFAT, with the game in `/duke3d`:
+
+```
+/duke3d/DUKE3D.GRP   Atomic Edition 1.4/1.5, registered 1.3d or shareware
+/duke3d/DUKE.RTS     optional
+/duke3d/frank.cfg    optional, board options (src/main.c, src/settings.c)
+```
+
+## Settings (F12)
+
+F12 (or a gamepad's Select+Start) opens the settings over the paused game,
+drawn in the look of the game's own menus:
+
+- **Sound**: the output (HDMI or the I2S DAC; on FRANK Next HDMI, the
+  headphones, the speaker or both), it switches at once; the board's volume;
+  stereo, swapped or mono; the effects and the music on or off and their
+  volumes; Duke's talk, the ambience
+- **Mouse**: mouse look, inverted look, the game's sensitivity, the board's
+  scale, the Y axis inverted
+- **Gamepad**: on or off, the game's classic or modern button layout, the
+  sticks' dead zone
+- **Game**: auto aim, always run, the weapon switch, the crosshair, the
+  messages, the level stats
+- **Display**: brightness (as F11), the screen size, shadows, the screen
+  tilt, vsync (60 fps, no tearing), an fps counter
+- **Restart**
+
+| | | |
+|---|---|---|
+| ![Settings](screenshots/settings.png) | ![Settings: Sound](screenshots/settings_sound.png) | ![Settings: Display](screenshots/settings_display.png) |
+
+On closing, what changed is saved: the game's settings to
+`/duke3d/duke3d.cfg`, the board's to `/duke3d/frank.cfg`.
+
+On the first start the game checksums the GRP to identify it (44 MB, a few
+seconds) and keeps the result in `/duke3d/grpfiles.cache`.
+
+## Building
+
+You need the Pico SDK 2.2, the Arm GNU toolchain, CMake and Ninja, and
+frank-sdk (`git submodule update --init`).
+
+```sh
+./build.sh [BOARD]          # M2 (default), NA / NB (FRANK Next rev A / B), C2 (Core 2):
+                            # build/<board>/<board>_frank-duke3d.uf2; the USB port is the
+                            # keyboard/mouse/gamepad host, the console on the UART
+./build.sh M2 -DFRANK_CONSOLE=usb   # bench: the console on the USB port instead (build/m2-usb)
+tools/flash.sh [build dir]  # "~BOOT~" on the console, then picotool (no button)
+./release.sh                # every board into release/
+tools/host_ref.sh build     # the Mac reference build (DEV.md)
+```
+
+`FRANK_SDK=<dir> ./build.sh` builds against another frank-sdk checkout.
+
+Once per clone, `tools/install-hooks.sh` installs the git hooks (`.githooks`):
+commits whose message or identity credits an AI tool are refused, and so
+are AI-tool files and the game's data; CI runs the same check
+(`tools/check-attribution.sh`) on every push.
+
+DEV.md covers the memory map, the Mac reference build and the benchmark.
+MODIFICATIONS.md lists the changes to the vendored code.
+
+## Credits
+
+Duke Nukem 3D
+- **[3D Realms](https://3drealms.com)**: Duke Nukem 3D (1996), its source
+  released under the GPL in 2003
+- **Ken Silverman**: the [Build engine](http://advsys.net/ken/build.htm)
+
+The game code
+- **Jonathon Fowler**: [JFDuke3D](https://github.com/jonof/jfduke3d),
+  [JFBuild](https://github.com/jonof/jfbuild),
+  [JFAudioLib](https://github.com/jonof/jfaudiolib),
+  [JFMACT](https://github.com/jonof/jfmact)
+- **Szilárd "BSzili" Biró**: the [Amiga ports](https://github.com/BSzili/jfduke3d/tree/amiga)
+  of jfduke3d and JFBuild
+- **James R. Dose / Apogee Software**: the Apogee Sound System and the AL_MIDI
+  FM driver with its General MIDI timbre bank, here by way of
+  [Chocolate Blood](https://github.com/NBlood/chocolate-blood)
+
+Libraries and drivers
+- **Mitsutaka Okazaki**: [emu8950](https://github.com/digital-sound-antiques/emu8950),
+  the OPL emulator; **Graham Sanderson**: its RP2040 version, from
+  [rp2040-doom](https://github.com/kilograham/rp2040-doom)
+- **Raspberry Pi Ltd**: the [Pico SDK](https://github.com/raspberrypi/pico-sdk)
+  and the I2S PIO program from [pico-extras](https://github.com/raspberrypi/pico-extras)
+- [frank-sdk](https://github.com/rh1tech/frank-sdk): the board code (clocks,
+  PSRAM, the console, recovery, HDMI and its sound, I2S, the microSD, USB
+  input); its own credits are in its README and `docs/provenance.md`
+
+RP2350 port
+- **Mikhail Matveev** ([rh1.tech](https://rh1.tech), xtreme@rh1.tech): the
+  port to RP2350 and the board code (from
+  [frank-shadowwarrior](https://github.com/rh1tech/frank-shadowwarrior) and
+  [frank-blood](https://github.com/rh1tech/frank-blood)).
+
+## License
+
+frank-duke3d is released under the GNU General Public License,
+version 2 (see `LICENSE`), as the Duke Nukem 3D source is.
+
+- The project's own code (`src/`, `tools/`, the build files) is
+  Copyright (c) 2026 Mikhail Matveev ([rh1.tech](https://rh1.tech)),
+  GPL-2.0-or-later.
+- The Build engine is covered by Ken Silverman's licence
+  (`third_party/jfduke3d/jfbuild/buildlic.txt`), which allows non-commercial
+  use only.
+- frank-sdk is MIT (its third-party code keeps its own licences, listed in
+  its LICENSE).
+- The other parts keep the licences in their headers: GPL-2.0-or-later
+  (JFAudioLib, JFMACT, AL_MIDI), MIT (emu8950).
+
+Duke Nukem 3D and its data belong to their owners. Nothing from the game is
+included; you need your own copy.

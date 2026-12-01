@@ -1,0 +1,27 @@
+build/
+**/build/
+*.uf2
+*.elf
+*.bin
+*.o
+*.a
+.DS_Store
+# the game data: not distributed
+gamedata/
+third_party/jfduke3d/duke3d
+third_party/jfduke3d/build
+third_party/jfduke3d/src/version-auto.c
+third_party/jfduke3d/jfbuild/src/version-auto.c
+third_party/jfduke3d/jfbuild/generatesdlappicon
+third_party/jfduke3d/rsrc/sdlappicon_*.c
+duke3d.cfg
+grpfiles.cache
+release/
+shots/
+*.wav
+*.zip
+*.dmo
+# editor settings with this machine's paths
+.vscode/
+__pycache__/
+*.pyc
