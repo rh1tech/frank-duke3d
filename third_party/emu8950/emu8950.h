@@ -71,6 +71,8 @@ typedef struct __OPL_SLOT {
   uint8_t pm_mode;
 #if !EMU8950_NO_WAVE_TABLE_MAP
   uint16_t *wave_table;
+#else
+  uint16_t *wav_or_table;   /* frank-duke: emu8950.c's lookup without the 8 KB map */
 #endif
 #endif
   

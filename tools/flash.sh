@@ -7,7 +7,7 @@
 # loaded, verified and started. A board already in BOOTSEL is flashed at
 # once. Over SWD (a wedged board): tools/flash_swd.sh.
 #
-# Usage: tools/flash.sh [build dir]   (default build/m2)
+# Usage: tools/flash.sh [build dir]   (default build/m2-uart: ./build.sh M2 -DFRANK_CONSOLE=uart)
 # Environment: CONSOLE=/dev/cu.usbmodemXXXX (default: the probe's UART and
 # the board's CDC ports)
 #
@@ -17,9 +17,9 @@
 set -u
 cd "$(dirname "$0")/.."
 TARGET=frank-duke3d
-DIR=${1:-${BUILD_DIR:-build/m2}}
-UF2=$(ls "$DIR"/*_${TARGET}.uf2 2>/dev/null | head -1)
-[ -f "$UF2" ] || { echo "no $DIR/<board>_${TARGET}.uf2: run ./build.sh" >&2; exit 1; }
+DIR=${1:-${BUILD_DIR:-build/m2-uart}}
+UF2=$(ls "$DIR"/*_${TARGET}_*.uf2 2>/dev/null | head -1)
+[ -f "$UF2" ] || { echo "no $DIR/<board>_${TARGET}_<output>_<MHz>.uf2: run ./build.sh" >&2; exit 1; }
 source "$(dirname "$0")/bench.conf"
 
 # "info" fails on a half-written image too, so the device answering is what counts

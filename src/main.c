@@ -49,19 +49,6 @@ static bool sd_mount(void) {
     return sd_mounted;
 }
 
-/* ---- SRAM pool for hot game tables (frank_game.h) ---- */
-#define SRAM_POOL_BYTES (24u * 1024u)
-static uint8_t sram_pool[SRAM_POOL_BYTES] __attribute__((aligned(8)));
-static uint32_t sram_pool_used;
-
-void *frank_sram_alloc(uint32_t bytes) {
-    bytes = (bytes + 7u) & ~7u;
-    if (sram_pool_used + bytes > SRAM_POOL_BYTES) return NULL;
-    void *p = sram_pool + sram_pool_used;
-    sram_pool_used += bytes;
-    return p;
-}
-
 /* ---- Frame statistics and checks ---- */
 static volatile uint32_t frames_shown;
 static bool crc_on;
@@ -663,7 +650,7 @@ static void show_tail(int lines) {
         if (c == '\n' && start != end && ++seen > lines) break;
         start--;
     }
-    static char out[TAIL_BYTES + 1];
+    static char out[TAIL_BYTES + 1] __attribute__((section(".psram_bss")));   /* the stop screen only: PSRAM */
     uint32_t n = 0;
     for (uint32_t i = start; i < end && n < TAIL_BYTES; i++) {
         const char c = tail_buf[i & (TAIL_BYTES - 1u)];
@@ -725,6 +712,20 @@ int main(void) {
     printf("\n\nfrank-duke3d " FRANK_DUKE_VERSION " on " FRANK_BOARD_NAME " (%s %s)\n", __DATE__, __TIME__);
     heap_clear();
 
+#if FRANK_VIDEO_OUT_COMPOSITE
+    /* composite: PAL or NTSC is set before the output starts, so frank.cfg's
+     * tvpal= is read first, if the card is there (the settings, F12) */
+    if (sd_mount()) {
+        FIL f;
+        char line[64];
+        if (f_open(&f, "/duke3d/frank.cfg", FA_READ) == FR_OK) {
+            while (f_gets(line, sizeof(line), &f))
+                if (!strncmp(line, "tvpal=", 6)) settings_cfg_line(line);
+            f_close(&f);
+        }
+    }
+    frank_video_set_composite_pal(settings_board()->tvpal != 0);
+#endif
     if (!display_init(driver_frank_service)) printf("video: init failed\n");
     shell_welcome();
     shell_printf("frank-duke3d %s on %s, RP2350%s\n", FRANK_DUKE_VERSION, FRANK_BOARD_NAME,

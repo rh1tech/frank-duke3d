@@ -30,19 +30,42 @@ void frank_cfg_update(const char *const *keys, int nkeys, const char *lines);
 
 /* ---- The settings ---- */
 
-/* the outputs (frank/audio.h: one at a time) */
+/* The outputs (frank/audio.h: one at a time), in frank.cfg's audio= order;
+ * those this board (this build) has are offered. A codec (TLV320: the
+ * Next, FRANK Z0, the Fruit Jam) drives its headphones, its speaker or
+ * both; a PCM5122 HAT only where the board file has one (probing its I2C
+ * may disturb the PS/2 port on the Z0: frank-idtech1). */
+static const char *const out_names[] = {
+    "HDMI",
 #if FRANK_AUDIO_I2S_DAC_TLV320DAC3100
-static const char *const out_names[] = { "HDMI", "Phones", "Speaker", "Both" };
-static const int out_kinds[] = { FRANK_AUDIO_HDMI, FRANK_AUDIO_HEADPHONES, FRANK_AUDIO_SPEAKER, FRANK_AUDIO_I2S };
+    "Both",
 #else
-static const char *const out_names[] = { "HDMI", "I2S DAC" };
-static const int out_kinds[] = { FRANK_AUDIO_HDMI, FRANK_AUDIO_I2S };
+    "I2S DAC",
 #endif
+    "Phones", "Speaker", "PWM", "DAC HAT",
+};
+static const int out_kinds[] = {
+    FRANK_AUDIO_HDMI, FRANK_AUDIO_I2S, FRANK_AUDIO_HEADPHONES, FRANK_AUDIO_SPEAKER,
+    FRANK_AUDIO_PWM, FRANK_AUDIO_HAT,
+};
 #define N_OUT ((int)(sizeof(out_names) / sizeof(out_names[0])))
 
 int settings_out_count(void) { return N_OUT; }
 const char *settings_out_name(int i) { return i >= 0 && i < N_OUT ? out_names[i] : "?"; }
-bool settings_out_ok(int i) { return i >= 0 && i < N_OUT && frank_audio_available((frank_audio_out_t)out_kinds[i]); }
+bool settings_out_ok(int i) {
+    if (i < 0 || i >= N_OUT) return false;
+    if (out_kinds[i] == FRANK_AUDIO_HAT) {
+#ifdef FRANK_HAS_AUDIO_HAT
+        return true;
+#else
+        return false;
+#endif
+    }
+#if FRANK_VIDEO_OUT_VGA || FRANK_VIDEO_OUT_COMPOSITE
+    if (out_kinds[i] == FRANK_AUDIO_HDMI) return false;   /* no HDMI to carry it */
+#endif
+    return frank_audio_available((frank_audio_out_t)out_kinds[i]);
+}
 
 static settings_t cfg PSRAM_BSS, cfg_saved PSRAM_BSS;
 static bool cfg_loaded PSRAM_BSS;
@@ -54,6 +77,7 @@ static void cfg_defaults(void) {
     cfg.mouse = 10;
     cfg.invert = 0;
     cfg.showfps = 0;
+    cfg.tvpal = 0;
     cfg_loaded = true;
 }
 
@@ -73,6 +97,7 @@ void settings_cfg_line(const char *line) {
     if (sscanf(line, "mouse=%d", &v) == 1) cfg.mouse = clampi(v, 1, 30);
     if (sscanf(line, "mouseinvert=%d", &v) == 1) cfg.invert = v != 0;
     if (sscanf(line, "showfps=%d", &v) == 1) cfg.showfps = v != 0;
+    if (sscanf(line, "tvpal=%d", &v) == 1) cfg.tvpal = v != 0;
 }
 
 int settings_mouse_tenths(void) { return cfg_loaded ? cfg.mouse : 10; }
@@ -86,18 +111,22 @@ void settings_apply(void) {
     driver_frank_set_volume((uint32_t)(cfg.volume * 256 / 10));
     driver_frank_set_stereo(cfg.stereo);
     if (cfg.audio != opened_for) {
-        /* what the board has, else its own choice (frank-sdk's AUTO) */
-        const int got = driver_frank_open(out_kinds[cfg.audio], FRANK_AUDIO_AUTO);
+        /* what the board has, else its own choice (frank-sdk's AUTO), which
+         * then is the setting */
+        const int got = driver_frank_open(settings_out_ok(cfg.audio) ? out_kinds[cfg.audio] : -1, FRANK_AUDIO_AUTO);
+        if (!settings_out_ok(cfg.audio))
+            for (int i = 0; i < N_OUT; i++)
+                if (out_kinds[i] == got && settings_out_ok(i)) { cfg.audio = i; break; }
         opened_for = cfg.audio;
         printf("sound: %s\n", got >= 0 ? frank_audio_name() : "no output");
     }
 }
 
 void settings_save(void) {
-    static const char *const keys[] = { "audio=", "volume=", "stereo=", "mouse=", "mouseinvert=", "showfps=", "vsync=" };
-    char lines[160];
-    snprintf(lines, sizeof(lines), "audio=%d\nvolume=%d\nstereo=%d\nmouse=%d\nmouseinvert=%d\nshowfps=%d\nvsync=%d\n",
-             cfg.audio, cfg.volume, cfg.stereo, cfg.mouse, cfg.invert, cfg.showfps, frank_vsync);
+    static const char *const keys[] = { "audio=", "volume=", "stereo=", "mouse=", "mouseinvert=", "showfps=", "vsync=", "tvpal=" };
+    char lines[192];
+    snprintf(lines, sizeof(lines), "audio=%d\nvolume=%d\nstereo=%d\nmouse=%d\nmouseinvert=%d\nshowfps=%d\nvsync=%d\ntvpal=%d\n",
+             cfg.audio, cfg.volume, cfg.stereo, cfg.mouse, cfg.invert, cfg.showfps, frank_vsync, cfg.tvpal);
     frank_cfg_update(keys, (int)(sizeof(keys) / sizeof(keys[0])), lines);
 }
 

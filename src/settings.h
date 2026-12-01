@@ -25,10 +25,11 @@ typedef struct {
     int mouse;    /* the mouse's scale in tenths: 1..30 */
     int invert;   /* the mouse's y axis inverted */
     int showfps;
+    int tvpal;    /* composite: PAL (1) or NTSC (0), from the next start */
 } settings_t;
 
 /* A frank.cfg line: the menu's keys (audio=, volume=, stereo=, mouse=,
- * mouseinvert=, showfps=); vsync= is main.c's. */
+ * mouseinvert=, showfps=, tvpal=); vsync= is main.c's. */
 void settings_cfg_line(const char *line);
 /* The loaded settings into the hardware (sound output, volume, stereo). */
 void settings_apply(void);

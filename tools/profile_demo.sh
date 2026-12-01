@@ -2,7 +2,7 @@
 # profile_demo.sh DEMO [samples] [func...] — start DEMO on the board (fixed
 # ticks), wait until it plays, then sample core 0's PC over SWD
 # (profile_pcs.py) while it runs round and round. ELF= another image than
-# build/m2's.
+# build/m2-uart's (./build.sh M2 -DFRANK_CONSOLE=uart).
 # Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -u
@@ -26,4 +26,4 @@ while b'demo ' + sys.argv[1].encode() + b'.dmo: start' not in out and time.time(
 s.close()
 PY
 sleep 3
-python3 tools/profile_pcs.py "${ELF:-build/m2/m2_frank-duke3d.elf}" "$n" 0 "$@"
+python3 tools/profile_pcs.py "${ELF:-$(ls build/m2-uart/m2_frank-duke3d_*.elf | head -1)}" "$n" 0 "$@"

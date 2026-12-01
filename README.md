@@ -1,13 +1,25 @@
 # frank-duke3d
 
 Duke Nukem 3D, 3D Realms' 1996 shooter, for a single RP2350 with 8 MB of
-PSRAM: the [FRANK](https://rh1.tech/projects/frank) M2 (the Murmulator 2.0
-pinout), FRANK Next's or Core 2's master chip. HDMI video, sound effects and
-FM music, and the game data on a microSD card. The board code is
-[frank-sdk](https://github.com/rh1tech/frank-sdk)'s (a submodule).
-Work in progress: it runs on the M2 (134-152 fps in the benchmark demos) and
-ran on FRANK Next's master before frank-sdk (146-199 fps); the Next and Core
-2 builds on frank-sdk are not tried yet.
+PSRAM, on every [frank-sdk](https://github.com/rh1tech/frank-sdk) board with a
+picture (the boards of [frank-idtech1](https://github.com/rh1tech/frank-idtech1)):
+HDMI, VGA or composite video, sound effects and FM music, and the game data
+on a microSD card. It runs on the FRANK M2 (134-152 fps in the benchmark
+demos, HDMI); it ran on FRANK Next's master before frank-sdk (146-199 fps);
+the other boards and outputs are built, not tried yet.
+
+| Board | `FRANK_BOARD` | Video |
+|---|---|---|
+| Murmulator 2.0 / FRANK M2 | `M2` | HDMI, VGA (HSTX or PIO), composite |
+| Murmulator 1.x + Pico 2 | `M1` | HDMI, VGA (PIO) |
+| FRANK Next rev A, rev B (the master chip) | `NA`, `NB` | HDMI |
+| FRANK Z0 | `FZ` | HDMI |
+| FRANK Nano | `FN` | HDMI |
+| Waveshare RP2350-PiZero | `Z0` | HDMI |
+| Olimex PICO-PC + Pico 2 with PSRAM | `PC` | HDMI, VGA (HSTX or PIO) |
+| UKTailwind Pico Computer 3 | `TW` | HDMI |
+| Adafruit Fruit Jam | `AF` | HDMI |
+| Olimex RP2350pc | `OL` | HDMI |
 
 The game code is [JFDuke3D](https://github.com/jonof/jfduke3d) in BSzili's
 [Amiga flavour](https://github.com/BSzili/jfduke3d/tree/amiga), plain C on
@@ -29,8 +41,9 @@ on Ken Silverman's original engine).
 - 320x200 8-bit software rendering, shown doubled on 640x480 at 60 Hz HDMI
 - the whole game on one chip: core 0 runs the game and the renderer, core 1
   the HDMI output, the sound mixer and the music
-- sound on HDMI or the board's DAC (I2S; on FRANK Next its codec's headphone
-  jack or speaker), switched in the settings while the game runs
+- sound on HDMI, the board's DAC (I2S), its codec's headphone jack or
+  speaker, PWM or a DAC HAT, whichever the board has, switched in the
+  settings while the game runs
 - music the DOS way: the MIDI tracks on an emulated OPL2 (Apogee's FM driver),
   with the game's own timbre bank (`D3DTIMBR.TMB`)
 - USB keyboard, mouse and gamepad on the board's USB host port (the gamepad
@@ -53,8 +66,8 @@ FAT32 or exFAT, with the game in `/duke3d`:
 F12 (or a gamepad's Select+Start) opens the settings over the paused game,
 drawn in the look of the game's own menus:
 
-- **Sound**: the output (HDMI or the I2S DAC; on FRANK Next HDMI, the
-  headphones, the speaker or both), it switches at once; the board's volume;
+- **Sound**: the output (what the board has: HDMI, the I2S DAC, the codec's
+  headphones, speaker or both, PWM, a DAC HAT), it switches at once; the board's volume;
   stereo, swapped or mono; the effects and the music on or off and their
   volumes; Duke's talk, the ambience
 - **Mouse**: mouse look, inverted look, the game's sensitivity, the board's
@@ -64,7 +77,8 @@ drawn in the look of the game's own menus:
 - **Game**: auto aim, always run, the weapon switch, the crosshair, the
   messages, the level stats
 - **Display**: brightness (as F11), the screen size, shadows, the screen
-  tilt, vsync (60 fps, no tearing), an fps counter
+  tilt, vsync (60 fps, no tearing), an fps counter; on composite the TV
+  system (PAL or NTSC)
 - **Restart**
 
 | | | |
@@ -83,14 +97,23 @@ You need the Pico SDK 2.2, the Arm GNU toolchain, CMake and Ninja, and
 frank-sdk (`git submodule update --init`).
 
 ```sh
-./build.sh [BOARD]          # M2 (default), NA / NB (FRANK Next rev A / B), C2 (Core 2):
-                            # build/<board>/<board>_frank-duke3d.uf2; the USB port is the
-                            # keyboard/mouse/gamepad host, the console on the UART
-./build.sh M2 -DFRANK_CONSOLE=usb   # bench: the console on the USB port instead (build/m2-usb)
+./build.sh [BOARD] [options]      # a board of the table (M2 by default):
+                                  # build/<board>[-<options>]/<board>_frank-duke3d_<output>_<MHz>.uf2
+./build.sh M2 -DFRANK_VIDEO_OUT=vga [-DFRANK_VGA_BACKEND=pio]   # VGA (M1: pio only)
+./build.sh M2 -DFRANK_VIDEO_OUT=composite                       # composite (M2, 504 MHz)
+./build.sh M2 -DDUKE_OVERCLOCK=OFF  # 378 MHz instead of 504 (252 for PIO HDMI)
+./build.sh M2 -DFRANK_CONSOLE=uart  # bench: the console on the probe's UART (build/m2-uart)
 tools/flash.sh [build dir]  # "~BOOT~" on the console, then picotool (no button)
-./release.sh                # every board into release/
+tools/build_matrix.sh       # every release variant (tools/release_matrix.sh)
+./release.sh                # all of them into release/
 tools/host_ref.sh build     # the Mac reference build (DEV.md)
 ```
+
+The native USB port is the keyboard/mouse/gamepad host where it is the only
+one (M1, M2, PC: no console, the UART's pins are the PS/2 mouse's; NA, NB,
+TW, OL: the console on the UART); on Z0, FN, FZ and AF the console is the
+native port and the host PIO-USB. PS/2 keyboards and mice and NES pads work
+where the board has the ports.
 
 `FRANK_SDK=<dir> ./build.sh` builds against another frank-sdk checkout.
 

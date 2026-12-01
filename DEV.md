@@ -17,7 +17,7 @@ file covers what is specific to the game.
 - **Firmware (frank-sdk):** runs on the M2 (RP2350B, 504 MHz, PSRAM 168
   MHz): the menu, the game, sound (HDMI, or the TDA1387 over I2S, switched
   while it runs) and OPL music, the F12 settings. `bench1.dmo` 151.7 fps,
-  `spin1.dmo` 134.2 (fixed ticks, sound and music on). The NA, NB and C2
+  `spin1.dmo` 134.2 (fixed ticks, sound and music on). The other boards and outputs
   builds link, not run.
 - **Before frank-sdk:** ran on FRANK Next's master: 146-199 fps in the
   benchmark demos (see Benchmark), 167-282 fps playing them in real time;
@@ -27,26 +27,38 @@ file covers what is specific to the game.
 
 ## Boards
 
-frank-sdk's targets (`frank-sdk/boards/*.yaml`, pins and tuned clocks):
-`M2` (the default in `build.sh`), `NA` and `NB` (FRANK Next rev A and B,
-the master chip), `C2` (Core 2's master). On the Next the microSD is 4-bit
-SDIO, the sound the TLV320DAC3100 (headphones, speaker or both) or HDMI, and
-the UART console only transmits (GP45 is the ESP8266's too: `console.c`
-turns the receiver off). The M2's probe (UART0 on GPIO0/1, and SWD) is
-E6616407E335BB29 (`tools/bench.conf`).
+frank-idtech1's set (`CMakeLists.txt`, `tools/release_matrix.sh`): every
+frank-sdk board with a picture, all with 8 MB of PSRAM: `M1`, `M2` (the
+default), `NA`, `NB`, `FZ`, `FN`, `Z0`, `PC`, `TW`, `AF`, `OL`. HDMI on each,
+VGA on M1, M2 and PC (`-DFRANK_VIDEO_OUT=vga`, `-DFRANK_VGA_BACKEND=hstx|pio`),
+composite on M2 (504 MHz only); overclocked (`DUKE_OVERCLOCK`, 504 MHz; FZ
+378) or not (378; 252 for PIO HDMI and FZ). The console and the USB host as
+frank-idtech1 has them (README). SRAM: the M2 on HDMI has 9 KB left after
+`.bss`, FZ 168 bytes, AF (PIO-USB, the USB console and SDIO together) only
+with the SDIO driver's code in flash (`memmap_duke_af.ld`, written from
+`memmap_duke.ld`) and emu8950 without its 8 KB wave table map. The ring is
+2048 frames where PIO-USB, VGA or composite take SRAM, and on the Next and
+AF. Run on hardware: M2 with HDMI (504 and 378 MHz).
+
+On the Next the microSD is 4-bit SDIO, the sound the TLV320DAC3100
+(headphones, speaker or both) or HDMI, and the UART console only transmits
+(GP45 is the ESP8266's too: `console.c` turns the receiver off). The M2's
+probe (UART0 on GPIO0/1, and SWD) is E6616407E335BB29 (`tools/bench.conf`);
+the bench build is `./build.sh M2 -DFRANK_CONSOLE=uart` (`build/m2-uart`,
+`tools/flash.sh`'s default).
 
 ## Builds and flashing
 
-- `./build.sh [BOARD]`: into `build/<board>/<board>_frank-duke3d.uf2`. The
-  native USB port hosts a keyboard, mouse and gamepad; the console is the
-  UART (the probe): plain lines (`help`) or frank-sdk's `~C cmd~`;
-  `~BOOT~` reboots into BOOTSEL, `~RST~` restarts, wherever the game is.
-- `./build.sh M2 -DFRANK_CONSOLE=usb`: the console on the native USB port
-  (CDC) instead, no USB input: `build/m2-usb`.
+- `./build.sh [BOARD] [options]`: into
+  `build/<board>[-<option values>]/<board>_frank-duke3d_<output>_<MHz>.uf2`.
+  The console, where there is one, takes plain lines (`help`) or
+  frank-sdk's `~C cmd~`; `~BOOT~` reboots into BOOTSEL, `~RST~` restarts,
+  wherever the game is.
 - `tools/flash.sh [build dir]` sends `~BOOT~` on the probe's UART and on the
   board's CDC ports, then `picotool load -v` and `picotool reboot`
   (`SWD_RESET=1`: start it with an SWD reset instead).
-- `./release.sh`: every board into `release/`.
+- `tools/build_matrix.sh`: every release variant, three at a time, with the
+  SRAM each leaves; `./release.sh`: all of them into `release/`.
 - Every software restart goes through frank-sdk's `frank_reboot_clean`:
   core 1 stopped, the PSRAM out of QPI mode, the clocks and the core voltage
   back.
@@ -72,7 +84,8 @@ What frank-sdk does now, and what stayed Duke's:
 - **Video (`display.c`):** frank-sdk's 320x240 output, its row callback
   returning the SRAM frame buffers' rows (200 in the middle of 240), the swap
   in its vsync callback, core 1 in `frank_video_run` with the frame task and
-  the mixer as its idle work. HSTX colour is BGR555 now (Duke's own driver
+  the mixer as its idle work (on VGA over HSTX the row callback runs in that
+  loop instead of an interrupt; composite scans out through it too). HSTX colour is BGR555 now (Duke's own driver
   sent RGB888). `frank_video_set_palette` waits while a palette is pending:
   a palette is handed on only once the last one is shown, else at the next
   present (`display_palette_sync` for the shell, which draws without one).
@@ -81,8 +94,7 @@ What frank-sdk does now, and what stayed Duke's:
   the calling core), the mixer held off meanwhile. MultiVoc still mixes on
   core 1 at 49716 Hz; HDMI's 44.1 kHz gets the divisions stepped with linear
   interpolation (frank-idtech1's). The volume and the stereo mode are applied
-  on the way into the ring. The ring is 4096 frames, 2048 on the Next (its
-  SDIO driver runs from SRAM).
+  on the way into the ring. The ring is 4096 frames or 2048 (Boards).
 - **Input (`frlayer.c`):** frank/input.h's keys (HID usages: Duke's table to
   Build scancodes), with a typematic repeat of our own (frank-sdk has none);
   the mouse; the pad as SDL's game controller for jfmact (`joyb`,

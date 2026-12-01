@@ -29,9 +29,6 @@ void frank_frame_shown(const uint8_t *frame);   /* every shown frame */
 void frank_service(void);                       /* console, scripted input */
 void frank_demo_mark(int start, const char *level); /* demo benchmark */
 
-/* SRAM for the renderer's hottest tables (the game's own allocations live in
- * PSRAM). Never freed; NULL when the pool is used up. */
-void *frank_sram_alloc(uint32_t bytes);
 
 /* frank.cfg's vsync= (main.c): showframe waits for the next HDMI frame */
 extern int frank_vsync;

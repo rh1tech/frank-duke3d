@@ -13,13 +13,12 @@
 #   --publish  also tag vVERSION, push the tag and create a GitHub release
 #              with the UF2s (gh CLI); without it the files stay in release/
 #
-# Output: release/m2_frank-duke3d_A_BB.uf2  (Murmulator / FRANK M2)
-#         release/na_frank-duke3d_A_BB.uf2  (FRANK Next rev A, the master chip)
-#         release/nb_frank-duke3d_A_BB.uf2  (FRANK Next rev B, the master chip)
-#         release/c2_frank-duke3d_A_BB.uf2  (FRANK Core 2, the master chip)
-# All on frank-sdk (the board's clocks and PSRAM timing from its boards/*.yaml),
-# the USB port a keyboard/mouse/gamepad host, the console on the UART.
-# The M2 build runs on hardware; NA, NB and C2 are built, not run.
+# Output: release/<board>_frank-duke3d_<output>_<MHz>_A_BB.uf2, every
+# variant of tools/release_matrix.sh (frank-idtech1's boards and outputs:
+# M1 M2 NA NB FZ FN Z0 PC TW AF OL on HDMI, VGA on M1/M2/PC, composite on
+# M2; overclocked and not). All on frank-sdk, the USB port a
+# keyboard/mouse/gamepad host. The M2 HDMI build runs on hardware; the others
+# are built, not run.
 # No game data is included: the player copies DUKE3D.GRP (Atomic Edition,
 # registered or shareware) to /duke3d on the SD card.
 #
@@ -35,13 +34,8 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-# Build matrix: "FRANK_BOARD:prefix"
-BUILD_MATRIX=(
-    "M2:m2_"
-    "NA:na_"
-    "NB:nb_"
-    "C2:c2_"
-)
+# Build matrix: tools/release_matrix.sh
+source "$SCRIPT_DIR/tools/release_matrix.sh"
 
 PUBLISH=0
 ARGS=()
@@ -73,7 +67,7 @@ fi
 echo ""
 echo -e "${CYAN}frank-duke3d release builder${NC}"
 echo -e "Last version: ${YELLOW}${LAST_MAJOR}.$(printf '%02d' $LAST_MINOR)${NC}"
-echo -e "Variants:     ${CYAN}${#BUILD_MATRIX[@]}${NC} (M2, Next rev A and B, Core 2)"
+echo -e "Variants:     ${CYAN}${#DUKE_CONFIGS[@]}${NC} (tools/release_matrix.sh)"
 echo ""
 
 DEFAULT_VERSION="${NEXT_MAJOR}.$(printf '%02d' $NEXT_MINOR)"
@@ -104,36 +98,34 @@ echo -e "${GREEN}Building release version: ${VERSION_DOT}${NC}"
 echo "$MAJOR $MINOR" > "$VERSION_FILE"
 
 RELEASE_DIR="$SCRIPT_DIR/release"
+rm -rf "$RELEASE_DIR"
 mkdir -p "$RELEASE_DIR"
-BUILD_DIR="$SCRIPT_DIR/build/release"
 
 SUCCEEDED=()
 FAILED=()
-for ENTRY in "${BUILD_MATRIX[@]}"; do
-    IFS=':' read -r BOARD PREFIX <<< "$ENTRY"
-    OUTPUT_NAME="${PREFIX}frank-duke3d_${VERSION}.uf2"
+for CONFIG in "${DUKE_CONFIGS[@]}"; do
+    read -r BOARD OUT OC BE <<< "$CONFIG"
+    ARGS=(-DFRANK_VIDEO_OUT="$OUT" -DDUKE_OVERCLOCK="$OC")
+    [[ -n "$BE" ]] && ARGS+=(-DFRANK_VGA_BACKEND="$BE")
     echo ""
-    echo -e "${CYAN}Building: $OUTPUT_NAME${NC}"
-    rm -rf "$BUILD_DIR"
-    mkdir -p "$BUILD_DIR"
-    B=$(echo "$BOARD" | tr A-Z a-z)
-    if cmake -S . -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DFRANK_BOARD="$BOARD" > "$BUILD_DIR/../release-cmake.log" 2>&1 &&
-       cmake --build "$BUILD_DIR" > "$BUILD_DIR/../release-build.log" 2>&1 &&
-       [[ -f "$BUILD_DIR/${B}_frank-duke3d.uf2" ]]; then
-        cp "$BUILD_DIR/${B}_frank-duke3d.uf2" "$RELEASE_DIR/$OUTPUT_NAME"
+    echo -e "${CYAN}Building: $CONFIG${NC}"
+    # build.sh: a fresh configure in its own directory per variant
+    R=$(./build.sh "$BOARD" "${ARGS[@]}" 2>&1 | tail -1)
+    UF2=${R%%:*}
+    if [[ "$R" == *.uf2:* && -f "$UF2" ]]; then
+        OUTPUT_NAME="$(basename "${UF2%.uf2}")_${VERSION}.uf2"
+        cp "$UF2" "$RELEASE_DIR/$OUTPUT_NAME"
         echo -e "  ${GREEN}ok${NC} -> release/$OUTPUT_NAME"
         SUCCEEDED+=("$OUTPUT_NAME")
     else
-        echo -e "  ${RED}failed${NC} (see build/release-*.log)"
-        FAILED+=("$BOARD")
+        echo -e "  ${RED}failed${NC}: $R"
+        FAILED+=("$CONFIG")
     fi
 done
-[[ ${#FAILED[@]} -eq 0 ]] && rm -rf "$BUILD_DIR"
 
 echo ""
 for FNAME in "${SUCCEEDED[@]}"; do
-    ls -la "$RELEASE_DIR/$FNAME" | awk '{printf "  %-40s (%s bytes)\n", $9, $5}'
+    ls -la "$RELEASE_DIR/$FNAME" | awk '{printf "  %-60s (%s bytes)\n", $9, $5}'
 done
 echo -e "Version: ${CYAN}${VERSION_DOT}${NC}"
 if [[ ${#FAILED[@]} -gt 0 ]]; then
@@ -149,18 +141,26 @@ Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI video, so
 
 **Firmware**
 
-| File | Board |
-|---|---|
-| \`${SUCCEEDED[0]}\` | Murmulator / FRANK M2 |
-| \`${SUCCEEDED[1]}\` | FRANK Next rev A, the master chip |
-| \`${SUCCEEDED[2]}\` | FRANK Next rev B, the master chip |
-| \`${SUCCEEDED[3]}\` | FRANK Core 2, the master chip |
+\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 378 (or 252) is not, for a board that does not take 504.
 
-The M2 build is tested on hardware; the FRANK Next and Core 2 builds are not run yet.
+| Board | |
+|---|---|
+| \`m2\` | Murmulator 2.0 / FRANK M2 (HDMI, VGA, composite) |
+| \`m1\` | Murmulator 1.x + Pico 2 (HDMI, VGA) |
+| \`na\`, \`nb\` | FRANK Next rev A, rev B (the master chip) |
+| \`fz\` | FRANK Z0 |
+| \`fn\` | FRANK Nano |
+| \`z0\` | Waveshare RP2350-PiZero |
+| \`pc\` | Olimex PICO-PC + Pico 2 with PSRAM (HDMI, VGA) |
+| \`tw\` | UKTailwind Pico Computer 3 |
+| \`af\` | Adafruit Fruit Jam |
+| \`ol\` | Olimex RP2350pc |
+
+Every board needs 8 MB of PSRAM. The M2 HDMI build is tested on hardware; the others are built, not run yet.
 
 **Install**
 
-1. Hold BOOTSEL, plug the board in and copy its firmware to the RP2350 drive (or \`picotool load -f FILE.uf2\`).
+1. Hold BOOTSEL, plug the board in and copy the firmware for your board and output to the RP2350 drive (or \`picotool load -f FILE.uf2\`).
 2. Copy DUKE3D.GRP (Atomic Edition 1.4/1.5, registered 1.3d or shareware) to \`/duke3d\` on the SD card (FAT32 or exFAT); DUKE.RTS is optional.
 3. Start the board. F12 (or a gamepad's Select+Start) opens the settings.
 

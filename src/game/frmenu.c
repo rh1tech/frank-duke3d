@@ -49,6 +49,7 @@ typedef struct node {
     const struct node *kids;     /* K_SUB */
     int nkids;
     bool (*opt_ok)(int v);       /* K_RADIO: the values this board has, or all */
+    bool (*visible)(void);       /* shown on this build, or always */
     int *var;                    /* the setting itself, or get/set */
     int (*get)(void);
     void (*set)(int v);
@@ -65,6 +66,16 @@ static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v;
 static bool game_dirty;      /* duke3d.cfg to be written on closing */
 static bool closing;
 static char status_msg[40];
+
+#define MAX_ROWS 16
+
+/* the rows of a page, without the hidden ones */
+static int rows_of(const node_t *n, const node_t **out) {
+    int c = 0;
+    for (int i = 0; i < n->nkids && c < MAX_ROWS; i++)
+        if (!n->kids[i].visible || n->kids[i].visible()) out[c++] = &n->kids[i];
+    return c;
+}
 
 static int node_get(const node_t *n) {
     const int v = n->get ? n->get() : *n->var;
@@ -196,6 +207,19 @@ static int get_vsync(void) { return frank_vsync; }
 static void set_vsync(int v) { frank_vsync = v; }
 static int get_fps(void) { return B->showfps; }
 static void set_fps(int v) { B->showfps = v; }
+static bool is_composite(void) {
+#if FRANK_VIDEO_OUT_COMPOSITE
+    return true;
+#else
+    return false;
+#endif
+}
+static int get_tv(void) { return B->tvpal; }
+static void set_tv(int v) {
+    B->tvpal = v;
+    snprintf(status_msg, sizeof(status_msg), "From the next start");
+}
+static const char *const tv_opts[] = { "NTSC", "PAL" };
 
 static bool confirm(const char *question);
 
@@ -210,13 +234,13 @@ static void do_restart(void) {
 static const char *const stereo_opts[] = { "Stereo", "Swapped", "Mono" };
 static const char *const layout_opts[] = { "Classic", "Modern" };
 static const char *const wswitch_opts[] = { "Off", "New", "Empty", "Both" };
-static const char *out_names[4];   /* settings.c's, for this board */
+static const char *out_names[6];   /* settings.c's, for this board */
 
 static bool out_ok(int v) { return settings_out_ok(v); }
 
 static const node_t sound_kids[] = {
-    { "Output", K_RADIO, 0, 3, .opts = out_names, .opt_ok = out_ok, .get = get_out, .set = set_out,
-      .help = "Where the sound goes:\nthe TV (HDMI) or the\nboard's DAC (I2S).\nIt switches now." },
+    { "Output", K_RADIO, 0, 5, .opts = out_names, .opt_ok = out_ok, .get = get_out, .set = set_out,
+      .help = "Where the sound goes:\nthe TV (HDMI), the\nboard's DAC (I2S) or\nits codec's outputs,\nPWM, a DAC HAT; what\nthis board has.\nIt switches now." },
     { "Volume", K_INT, 0, 10, .get = get_volume, .set = set_volume, .fmt = fmt_percent,
       .help = "Everything the board\nplays, on every\noutput." },
     { "Channels", K_RADIO, 0, 2, .opts = stereo_opts, .get = get_stereo, .set = set_stereo,
@@ -285,6 +309,8 @@ static const node_t display_kids[] = {
       .help = "On: each frame waits\nfor the TV's next one\n(60 fps, no tearing).\nOff: as fast as it\ndraws." },
     { "FPS counter", K_BOOL, .get = get_fps, .set = set_fps,
       .help = "Frames per second in\nthe top right." },
+    { "TV system", K_RADIO, 0, 1, .opts = tv_opts, .visible = is_composite, .get = get_tv, .set = set_tv,
+      .help = "Composite: the TV's\ncolour system.\nFrom the next start." },
 };
 
 static const node_t root_kids[] = {
@@ -444,7 +470,6 @@ static void slider(int x, int y, int v, int lo, int hi) {
 #define SY1 196
 
 #define MAX_DEPTH 3
-#define MAX_ROWS 16
 static const node_t *stack[MAX_DEPTH];
 static int sel_stack[MAX_DEPTH], top_stack[MAX_DEPTH];
 static int depth;
@@ -494,9 +519,11 @@ static void draw_right(const node_t *n) {
         break;
     }
     case K_SUB:
-        for (int i = 0; i < n->nkids && y < PY1 - 24; i++, y += 8) {
-            mini(ix, y, n->kids[i].label, P_MINI);
-            value_text(&n->kids[i], buf);
+        const node_t *rows[MAX_ROWS];
+        const int c = rows_of(n, rows);
+        for (int i = 0; i < c && y < PY1 - 24; i++, y += 8) {
+            mini(ix, y, rows[i]->label, P_MINI);
+            value_text(rows[i], buf);
             mini_right(RX1 - 8, y, buf, P_MINI_VALUE);
         }
         y += 8;
@@ -541,7 +568,8 @@ static void draw(void) {
     }
 
     const node_t *cur = stack[depth];
-    const int c = cur->nkids;
+    const node_t *rows[MAX_ROWS];
+    const int c = rows_of(cur, rows);
     int *sel = &sel_stack[depth], *top = &top_stack[depth];
     if (*sel >= c) *sel = c - 1;
     if (*sel < *top) *top = *sel;
@@ -551,7 +579,7 @@ static void draw(void) {
     char buf[16];
     for (int r = 0; r < LIST_ROWS && *top + r < c; r++) {
         const int i = *top + r;
-        const node_t *n = &cur->kids[i];
+        const node_t *n = rows[i];
         const int y = PY0 + 4 + r * ROW_H;
         const bool s = i == *sel;
         if (s) {
@@ -562,8 +590,8 @@ static void draw(void) {
         value_text(n, buf);
         text_right(LX1 - 6, y, buf, s ? 0 : 4, P_VALUE);
     }
-    draw_right(&cur->kids[*sel]);
-    draw_status(&cur->kids[*sel]);
+    draw_right(rows[*sel]);
+    draw_status(rows[*sel]);
 }
 
 /* ---- the session ---- */
@@ -631,9 +659,10 @@ static void adjust(const node_t *n, int dir) {
 
 static void handle_key(int k) {
     const node_t *cur = stack[depth];
-    const int c = cur->nkids;
+    const node_t *rows[MAX_ROWS];
+    const int c = rows_of(cur, rows);
     int *sel = &sel_stack[depth];
-    const node_t *n = &cur->kids[*sel];
+    const node_t *n = rows[*sel];
     status_msg[0] = 0;
 
     switch (k) {

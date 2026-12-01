@@ -2,7 +2,7 @@
 # sd_put.sh <local file> <sd path> — copy a file (64 KB at most) onto the
 # microSD without removing the card: SWD writes it into the firmware's
 # staging buffer in PSRAM (frank_sd_stage, its uncached address from the
-# ELF: ELF=, default build/m2's), the console's `sdput` saves it. The
+# ELF: ELF=, default build/m2-uart's), the console's `sdput` saves it. The
 # firmware must be running.
 # Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
 # SPDX-License-Identifier: GPL-2.0-or-later
@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/bench.conf"
 f="${1:?usage: sd_put.sh file sdpath}"; dst="${2:?usage: sd_put.sh file sdpath}"
 size=$(stat -f %z "$f")
-elf=${ELF:-$HERE/../build/m2/m2_frank-duke3d.elf}
+elf=${ELF:-$(ls $HERE/../build/m2-uart/m2_frank-duke3d_*.elf | head -1)}
 stage=$(arm-none-eabi-nm "$elf" | awk '$3 == "frank_sd_stage" {print $1}')
 [ -n "$stage" ] || { echo "sd_put.sh: no frank_sd_stage in $elf" >&2; exit 1; }
 stage=$(printf "0x%08x" $(( 0x$stage - 0x11000000 + 0x15000000 )))   # uncached

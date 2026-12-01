@@ -32,6 +32,7 @@ code, or sit under `FRANK_BOARD` / `HAVE_FRANK` (the board only) or
 | `jfduke3d/jfbuild/src/a-c.c` | On the board `slopevlin` has `krecip` inline |
 | `jfduke3d/jfmact/control.c` | `CONTROL_HOT`: the input polled every tic in SRAM on the board |
 | `emu8950/emu8950.c` | `EMU8950_STATIC_INSTANCE`: the chip state a static (in SRAM) instead of `malloc` (PSRAM) |
+| `emu8950/emu8950.h` | the slot's `wav_or_table` pointer, which `EMU8950_NO_WAVE_TABLE_MAP` without slot rendering uses (the Fruit Jam's build: no SRAM for the 8 KB map) |
 
 The engine, jfaudiolib and jfmact are otherwise frank-shadowwarrior's,
 changes included (its `MODIFICATIONS.md`: `updatesectorz`, the SRAM shade
