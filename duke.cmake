@@ -76,9 +76,10 @@ target_include_directories(opl PRIVATE
 target_compile_definitions(opl PRIVATE
     USE_EMU8950_OPL=1 EMU8950_STATIC_INSTANCE=1 EMU8950_NO_TIMER=1 EMU8950_NO_RATECONV=1 EMU8950_SLOT_RENDER=0)
 target_compile_options(opl PRIVATE -O2 -Wno-unused -Wno-sign-compare)
-# the Fruit Jam (PIO-USB, the USB console and SDIO): no SRAM for emu8950's
-# 8 KB wave table map; the waves from the log-sine table instead
-if(FRANK_BOARD STREQUAL "AF")
+# the Fruit Jam (PIO-USB, the USB console and SDIO) and FRANK Z0 (PIO-USB,
+# the USB console, PIO HDMI): no SRAM for emu8950's 8 KB wave table map; the
+# waves from the log-sine table instead
+if(FRANK_BOARD MATCHES "^(AF|FZ)$")
     target_compile_definitions(opl PRIVATE EMU8950_NO_WAVE_TABLE_MAP=1)
 endif()
 target_link_libraries(opl PUBLIC pico_stdlib)
