@@ -145,16 +145,24 @@ if [[ $PUBLISH -eq 1 ]]; then
     TAG="v${VERSION_DOT}"
     NOTES="$RELEASE_DIR/notes_${VERSION}.md"
     cat > "$NOTES" <<NOTES_EOF
-Duke Nukem 3D (3D Realms, 1996) for the FRANK Next, the FRANK Core 2 and the Murmulator / FRANK M2 (RP2350, 8 MB PSRAM, HDMI, I2S sound, USB keyboard, mouse and gamepad).
+Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI video, sound on HDMI or the board's DAC, OPL music, USB keyboard, mouse and gamepad, the F12 settings in the game's own look. Built on [frank-sdk](https://github.com/rh1tech/frank-sdk).
+
+**Firmware**
+
+| File | Board |
+|---|---|
+| \`${SUCCEEDED[0]}\` | Murmulator / FRANK M2 |
+| \`${SUCCEEDED[1]}\` | FRANK Next rev A, the master chip |
+| \`${SUCCEEDED[2]}\` | FRANK Next rev B, the master chip |
+| \`${SUCCEEDED[3]}\` | FRANK Core 2, the master chip |
+
+The M2 build is tested on hardware; the FRANK Next and Core 2 builds are not run yet.
 
 **Install**
 
-1. Pick the firmware for your board: \`${SUCCEEDED[0]}\` (FRANK Next, flash the master chip),
-   \`${SUCCEEDED[1]}\` (FRANK Core 2, the master chip) or \`${SUCCEEDED[2]}\` (M2). Hold BOOTSEL,
-   plug the board in and copy it to the RP2350 drive (or \`picotool load -f FILE.uf2\`).
-2. Copy DUKE3D.GRP (Atomic Edition 1.4/1.5, registered 1.3d or shareware) to \`/duke3d\` on the
-   SD card (FAT32 or exFAT); DUKE.RTS is optional.
-3. Start the board.
+1. Hold BOOTSEL, plug the board in and copy its firmware to the RP2350 drive (or \`picotool load -f FILE.uf2\`).
+2. Copy DUKE3D.GRP (Atomic Edition 1.4/1.5, registered 1.3d or shareware) to \`/duke3d\` on the SD card (FAT32 or exFAT); DUKE.RTS is optional.
+3. Start the board. F12 (or a gamepad's Select+Start) opens the settings.
 
 No game data is included.
 NOTES_EOF
