@@ -158,7 +158,11 @@ goes on to the display (the brightness shows at once); a screen with a
 palette of its own (the logos, the title, the ending) gets the game's
 palette over black, and its own back on closing. The game's fade (a fade
 in or out, the red of a hit, a pickup's flash: `palto`, `palfadedelta`) is
-off while it is open and put back on closing. Layout and model are
+off while it is open and put back on closing. On composite (which shows dark colours
+darker and 1-pixel detail blurred) the window is lighter: the title in the
+small font at twice the size, a brighter selection and edge, the dim text
+less dim, the help and the page preview in the 6x8 font instead of
+MINIFONT. Layout and model are
 frank-idtech1's (`fui_menu.c`): pages of settings on the left, the selected
 one's control and help on the right, a status line, a confirmation.
 

@@ -353,8 +353,24 @@ static uint8_t backdrop[W * H] __attribute__((aligned(4)));   /* the game pictur
 static int tick;             /* frames since the window opened: the nuke, the pulse */
 static uint8_t c_edge, c_edge_dk, c_sel;
 
-#define BACK_SHADE 18        /* the game picture behind the window */
-#define PANE_SHADE 27        /* behind the panes */
+/* Composite shows dark colours darker and 1-pixel detail blurred: there the
+ * window is lighter (the title bar at full shade, a brighter selection and
+ * edge, the dim text less dim, the game picture behind it less dark). */
+#if FRANK_VIDEO_OUT_COMPOSITE
+#define BACK_SHADE 10        /* the game picture behind the window */
+#define PANE_SHADE 22        /* behind the panes */
+#define BAR_SHADE 0          /* the MENUBAR (the game's menus: 16) */
+#define SEL_RGB 176, 32, 0   /* the selected row's bar */
+#define EDGE_RGB 255, 160, 40
+#define EDGE_DK_RGB 120, 48, 0
+#else
+#define BACK_SHADE 18
+#define PANE_SHADE 27
+#define BAR_SHADE 16
+#define SEL_RGB 96, 8, 0
+#define EDGE_RGB 232, 124, 0
+#define EDGE_DK_RGB 72, 24, 0
+#endif
 
 /* the nearest colour of the game's palette (255 is the engine's transparent) */
 static uint8_t nearest(int r, int g, int b) {
@@ -415,20 +431,43 @@ static int text(int x, int y, const char *s, int shade, int pal) {
 
 static void text_right(int x1, int y, const char *s, int shade, int pal) { text(x1 - text_w(s), y, s, shade, pal); }
 
-/* the game's tiny font (minitext: MINIFONT, 4 pixels a letter, capitals) */
+#if FRANK_VIDEO_OUT_COMPOSITE
+/* Composite: MINIFONT's 3x5 letters do not survive the signal, so the help
+ * and the page preview are in the board's 6x8 font, light grey and yellow */
+#include "font6x8.h"
+#define MINI_W 6
+#define MINI_LH 9            /* a line */
+static uint8_t c_mini, c_mini_value;
 static int mini(int x, int y, const char *s, int pal) {
-    for (; *s && *s != '\n'; s++, x += 4) {
+    const uint8_t c = pal == 0 ? c_mini : c_mini_value;
+    for (; *s && *s != '\n'; s++, x += MINI_W) {
+        const unsigned u = (unsigned char)*s;
+        const uint8_t *g = font6x8[(u >= 32 && u < 127) ? u - 32 : '?' - 32];
+        for (int r = 0; r < 8; r++)
+            for (int k = 0; k < 6; k++)
+                if ((g[r] & (0x80 >> k)) && (unsigned)(x + k) < W && (unsigned)(y - 1 + r) < H)
+                    fb[(y - 1 + r) * W + x + k] = c;
+    }
+    return x;
+}
+#else
+/* the game's tiny font (minitext: MINIFONT, 4 pixels a letter, capitals) */
+#define MINI_W 4
+#define MINI_LH 8
+static int mini(int x, int y, const char *s, int pal) {
+    for (; *s && *s != '\n'; s++, x += MINI_W) {
         const char ch = Btoupper(*s);
         const int ac = ch - '!' + MINIFONT;
         if (ch != ' ') rotatesprite(x << 16, y << 16, 65536L, 0, ac, 0, pal, 2 + 8 + 16, 0, 0, xdim - 1, ydim - 1);
     }
     return x;
 }
+#endif
 
 static void mini_right(int x1, int y, const char *s, int pal) {
     int n = 0;
     while (s[n] && s[n] != '\n') n++;
-    mini(x1 - 4 * n, y, s, pal);
+    mini(x1 - MINI_W * n, y, s, pal);
 }
 static void text_center(int cx, int y, const char *s, int shade, int pal) { text(cx - text_w(s) / 2, y, s, shade, pal); }
 
@@ -438,7 +477,11 @@ static void nuke(int x, int y) {
 }
 
 /* the selected row's shade: the game's menus pulse it */
+#if FRANK_VIDEO_OUT_COMPOSITE
+static int pulse(void) { return 2 - (sintable[(tick << 5) & 2047] >> 13); }   /* 0..4: bright on composite */
+#else
 static int pulse(void) { return 4 - (sintable[(tick << 5) & 2047] >> 11); }
+#endif
 
 /* the game's slider (bar_ in menues.c, full size): v of lo..hi */
 static void slider(int x, int y, int v, int lo, int hi) {
@@ -454,7 +497,11 @@ static void slider(int x, int y, int v, int lo, int hi) {
 #define P_HEAD 2
 #define P_MINI 0
 #define P_MINI_VALUE 7
+#if FRANK_VIDEO_OUT_COMPOSITE
+#define SH_DIM 6
+#else
 #define SH_DIM 16
+#endif
 
 /* layout (the game's 320x200) */
 #define CRUMB_Y 38
@@ -476,9 +523,9 @@ static int depth;
 
 static void help_text(int x, int y, const char *s) {
     while (s && *s) {
-        if (y + 6 > PY1 - 3) break;
+        if (y + MINI_LH - 2 > PY1 - 3) break;
         mini(x, y, s, P_MINI);
-        y += 8;
+        y += MINI_LH;
         s = strchr(s, '\n');
         if (s) s++;
     }
@@ -521,7 +568,7 @@ static void draw_right(const node_t *n) {
     case K_SUB:
         const node_t *rows[MAX_ROWS];
         const int c = rows_of(n, rows);
-        for (int i = 0; i < c && y < PY1 - 24; i++, y += 8) {
+        for (int i = 0; i < c && y < PY1 - 24; i++, y += MINI_LH) {
             mini(ix, y, rows[i]->label, P_MINI);
             value_text(rows[i], buf);
             mini_right(RX1 - 8, y, buf, P_MINI_VALUE);
@@ -555,8 +602,21 @@ static void draw(void) {
     memcpy(fb, backdrop, sizeof(backdrop));
 
     /* the game's menu title */
-    rotatesprite(160 << 16, 19 << 16, 65536L, 0, MENUBAR, 16, 0, 10, 0, 0, xdim - 1, ydim - 1);
+    rotatesprite(160 << 16, 19 << 16, 65536L, 0, MENUBAR, BAR_SHADE, 0, 10, 0, 0, xdim - 1, ydim - 1);
+#if FRANK_VIDEO_OUT_COMPOSITE
+    /* the big font's red is dark on composite: the small font, twice the size */
+    {
+        const char *t = "SETTINGS";
+        int x = 160 - text_w(t);
+        for (; *t; t++) {
+            const int ac = *t - '!' + STARTALPHANUM;
+            rotatesprite(x << 16, 12 << 16, 131072, 0, ac, 0, 0, 2 + 8 + 16, 0, 0, xdim - 1, ydim - 1);
+            x += 2 * glyph_w(*t);
+        }
+    }
+#else
     menutext(160, 24, 0, 0, "SETTINGS");
+#endif
 
     /* where this page is, under the title: the levels above dim */
     if (depth) {
@@ -733,9 +793,13 @@ void frmenu_run(void (*poll)(void)) {
         const uint8_t *shown = display_front();
         for (int i = 0; i < W * H; i++) backdrop[i] = t[shown[i]];
     }
-    c_edge = nearest(232, 124, 0);
-    c_edge_dk = nearest(72, 24, 0);
-    c_sel = nearest(96, 8, 0);
+    c_edge = nearest(EDGE_RGB);
+    c_edge_dk = nearest(EDGE_DK_RGB);
+    c_sel = nearest(SEL_RGB);
+#if FRANK_VIDEO_OUT_COMPOSITE
+    c_mini = nearest(224, 224, 224);
+    c_mini_value = nearest(255, 208, 64);
+#endif
     frameplace = (intptr_t)display_backbuffer();
     sound(PISTOL_BODYHIT);
 
