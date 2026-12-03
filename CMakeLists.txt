@@ -58,15 +58,15 @@ if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT FRANK_BOARD STREQUAL "M2")
     message(FATAL_ERROR "frank-duke3d: composite is on M2")
 endif()
 
-# Clocks (frank-idtech1's). Overclocked: 504 MHz, or the board's highest (FZ:
+# Clocks (frank-idtech1's). Overclocked: 504 MHz, or the board's highest (TW:
 # 378). Not: 378, or 252 where that is all the output takes (PIO HDMI divides
-# clk_sys by a whole number of 252 MHz: M1, Z0; FZ's 378 is already its top).
+# clk_sys by a whole number of 252 MHz: M1, Z0; TW's 378 is already its top).
 # Every 640x480 output needs clk_sys a multiple of 126 MHz. The PSRAM and flash
 # take the board file's tuned values at its own clock, 133 and 66 MHz at any
 # other.
 option(DUKE_OVERCLOCK "Overclocked (504 MHz) instead of 378 MHz" ON)
 set(_pio_hdmi OFF)
-if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND (FRANK_BOARD_VIDEO_BACKEND STREQUAL "pio" OR FRANK_HDMI_BACKEND STREQUAL "pio"))
+if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND (FRANK_BOARD_VIDEO_BACKEND STREQUAL "pio" OR FRANK_HDMI_BACKEND STREQUAL "pio" OR FRANK_HDMI_BACKEND STREQUAL "murm"))
     set(_pio_hdmi ON)
 endif()
 if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT DUKE_OVERCLOCK)
@@ -74,15 +74,21 @@ if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT DUKE_OVERCLOCK)
     set(DUKE_OVERCLOCK ON)
 endif()
 if(DUKE_OVERCLOCK)
-    if(FRANK_BOARD STREQUAL "FZ")
+    if(FRANK_BOARD STREQUAL "TW")
         set(DUKE_CPU_MHZ 378)
     else()
         set(DUKE_CPU_MHZ 504)
     endif()
-elseif(FRANK_BOARD STREQUAL "FZ" OR _pio_hdmi)
+elseif(FRANK_BOARD STREQUAL "TW" OR _pio_hdmi)
     set(DUKE_CPU_MHZ 252)
 else()
     set(DUKE_CPU_MHZ 378)
+endif()
+# DUKE_MHZ: this clock (252, 378 or 504) instead of the choice above (a
+# release's extra variants: Z0's and TW's DVI at 378 and 252 too)
+set(DUKE_MHZ "" CACHE STRING "clk_sys in MHz (252, 378, 504) instead of DUKE_OVERCLOCK's")
+if(DUKE_MHZ)
+    set(DUKE_CPU_MHZ ${DUKE_MHZ})
 endif()
 if(DUKE_CPU_MHZ GREATER_EQUAL 504)
     set(DUKE_VREG VREG_VOLTAGE_1_65)
@@ -95,6 +101,11 @@ endif()
 set(DUKE_OUT_NAME ${FRANK_VIDEO_OUT})
 if(FRANK_VIDEO_OUT STREQUAL "vga" AND FRANK_VGA_BACKEND STREQUAL "pio")
     set(DUKE_OUT_NAME vgapio)
+endif()
+# dvi: frank-sdk's murm back-end, plain DVI over PIO for the older DVI
+# monitors that lose HDMI's picture (no sound on it: the board's DAC)
+if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND FRANK_HDMI_BACKEND STREQUAL "murm")
+    set(DUKE_OUT_NAME dvi)
 endif()
 set(DUKE_IMAGE frank-duke3d_${DUKE_OUT_NAME}_${DUKE_CPU_MHZ})
 message(STATUS "frank-duke3d: ${FRANK_BOARD}, ${FRANK_VIDEO_OUT}, ${DUKE_CPU_MHZ} MHz, console ${FRANK_CONSOLE}")

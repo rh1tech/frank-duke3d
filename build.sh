@@ -33,7 +33,9 @@ if ! cmake --build $DIR > $DIR/build.log 2>&1; then
     echo "build failed: $DIR/build.log" >&2; exit 1
 fi
 grep -E "warning:" $DIR/build.log | grep -v "NO_ADLIB_DETECTION\|Wno-pointer-sign" || true
-elf=$(ls $DIR/${b}_frank-duke3d_*.elf | head -1)
+# the image this configuration links (build.ninja names it; an older
+# configuration's image may still be in the directory)
+elf=$DIR/$(grep -o "${b}_frank-duke3d_[a-z0-9]*_[0-9]*\.elf" $DIR/build.ninja | head -1)
 test -f "$elf"
 arm-none-eabi-size "$elf" | tail -1 | \
     awk -v e="${elf%.elf}.uf2" '{printf "%s: text %d  data %d  bss %d\n", e, $1, $2, $3}'

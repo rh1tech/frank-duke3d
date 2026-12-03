@@ -10,16 +10,16 @@ the other boards and outputs are built, not tried yet.
 
 | Board | `FRANK_BOARD` | Video |
 |---|---|---|
-| Murmulator 2.0 / FRANK M2 | `M2` | HDMI, VGA (HSTX or PIO), composite |
-| Murmulator 1.x + Pico 2 | `M1` | HDMI, VGA (PIO) |
-| FRANK Next rev A, rev B (the master chip) | `NA`, `NB` | HDMI |
-| FRANK Z0 | `FZ` | HDMI |
-| FRANK Nano | `FN` | HDMI |
-| Waveshare RP2350-PiZero | `Z0` | HDMI |
-| Olimex PICO-PC + Pico 2 with PSRAM | `PC` | HDMI, VGA (HSTX or PIO) |
-| UKTailwind Pico Computer 3 | `TW` | HDMI |
-| Adafruit Fruit Jam | `AF` | HDMI |
-| Olimex RP2350pc | `OL` | HDMI |
+| Murmulator 2.0 / FRANK M2 | `M2` | HDMI, DVI, VGA (HSTX or PIO), composite |
+| Murmulator 1.x + Pico 2 | `M1` | HDMI, DVI, VGA (PIO) |
+| FRANK Next rev A, rev B (the master chip) | `NA`, `NB` | HDMI, DVI |
+| FRANK Z0 | `FZ` | HDMI, DVI |
+| FRANK Nano | `FN` | HDMI, DVI |
+| Waveshare RP2350-PiZero | `Z0` | HDMI, DVI |
+| Olimex PICO-PC + Pico 2 with PSRAM | `PC` | HDMI, DVI, VGA (HSTX or PIO) |
+| UKTailwind Pico Computer 3 | `TW` | HDMI, DVI |
+| Adafruit Fruit Jam | `AF` | HDMI, DVI |
+| Olimex RP2350pc | `OL` | HDMI, DVI |
 
 The game code is [JFDuke3D](https://github.com/jonof/jfduke3d) in BSzili's
 [Amiga flavour](https://github.com/BSzili/jfduke3d/tree/amiga), plain C on
@@ -50,6 +50,8 @@ on Ken Silverman's original engine).
   in the game's classic or modern layout)
 - the Atomic Edition (1.4/1.5), registered 1.3d and shareware `DUKE3D.GRP`;
   single player
+- NAM (TNT Team's 1998 total conversion on the Duke engine), from `/nam`;
+  with both games on the card, the boot screen asks which one to start
 
 ## The microSD card
 
@@ -59,7 +61,15 @@ FAT32 or exFAT, with the game in `/duke3d`:
 /duke3d/DUKE3D.GRP   Atomic Edition 1.4/1.5, registered 1.3d or shareware
 /duke3d/DUKE.RTS     optional
 /duke3d/frank.cfg    optional, board options (src/main.c, src/settings.c)
+/nam/NAM.GRP         NAM (optional)
+/nam/GAME.CON        NAM's main script
+/nam/NAM.RTS         optional
 ```
+
+With both `/duke3d` and `/nam` on the card, the boot screen offers the two
+games (Up/Down and Enter, D or N, or the gamepad); the choice is kept in
+`/duke3d/frank.cfg` (`game=duke` or `game=nam`) and is the default next time.
+NAM saves and keeps its settings in `/nam`.
 
 ## Settings (F12)
 
@@ -100,8 +110,10 @@ frank-sdk (`git submodule update --init`).
 ./build.sh [BOARD] [options]      # a board of the table (M2 by default):
                                   # build/<board>[-<options>]/<board>_frank-duke3d_<output>_<MHz>.uf2
 ./build.sh M2 -DFRANK_VIDEO_OUT=vga [-DFRANK_VGA_BACKEND=pio]   # VGA (M1: pio only)
+./build.sh M2 -DFRANK_HDMI_BACKEND=murm   # plain DVI for older DVI monitors (no HDMI sound)
 ./build.sh M2 -DFRANK_VIDEO_OUT=composite                       # composite (M2, 504 MHz)
-./build.sh M2 -DDUKE_OVERCLOCK=OFF  # 378 MHz instead of 504 (252 for PIO HDMI)
+./build.sh M2 -DDUKE_OVERCLOCK=OFF  # 378 MHz instead of 504 (252 for PIO HDMI, DVI)
+./build.sh Z0 -DFRANK_HDMI_BACKEND=murm -DDUKE_MHZ=378   # another clock: 252, 378 or 504
 ./build.sh M2 -DFRANK_CONSOLE=uart  # bench: the console on the probe's UART (build/m2-uart)
 tools/flash.sh [build dir]  # "~BOOT~" on the console, then picotool (no button)
 tools/build_matrix.sh       # every release variant (tools/release_matrix.sh)
@@ -131,6 +143,7 @@ Duke Nukem 3D
 - **[3D Realms](https://3drealms.com)**: Duke Nukem 3D (1996), its source
   released under the GPL in 2003
 - **Ken Silverman**: the [Build engine](http://advsys.net/ken/build.htm)
+- **TNT Team** and **GT Interactive**: NAM (1998)
 
 The game code
 - **Jonathon Fowler**: [JFDuke3D](https://github.com/jonof/jfduke3d),

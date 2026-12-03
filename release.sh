@@ -16,7 +16,7 @@
 #
 # Output: release/<board>_frank-duke3d_<output>_<MHz>_A_BB.uf2, every
 # variant of tools/release_matrix.sh (frank-idtech1's boards and outputs:
-# M1 M2 NA NB FZ FN Z0 PC TW AF OL on HDMI, VGA on M1/M2/PC, composite on
+# M1 M2 NA NB FZ FN Z0 PC TW AF OL on HDMI and DVI, VGA on M1/M2/PC, composite on
 # M2; overclocked and not). All on frank-sdk, the USB port a
 # keyboard/mouse/gamepad host. The M2 builds (HDMI, VGA, composite) run on
 # hardware; the others are built, not run.
@@ -106,7 +106,10 @@ SUCCEEDED=()
 FAILED=()
 for CONFIG in "${DUKE_CONFIGS[@]}"; do
     read -r BOARD OUT OC BE <<< "$CONFIG"
-    ARGS=(-DFRANK_VIDEO_OUT="$OUT" -DDUKE_OVERCLOCK="$OC")
+    CLK=(-DDUKE_OVERCLOCK="$OC")
+    [[ "$OC" =~ ^[0-9]+$ ]] && CLK=(-DDUKE_MHZ="$OC")
+    ARGS=(-DFRANK_VIDEO_OUT="$OUT" "${CLK[@]}")
+    [[ "$OUT" == dvi ]] && ARGS=(-DFRANK_VIDEO_OUT=hdmi -DFRANK_HDMI_BACKEND=murm "${CLK[@]}")
     [[ -n "$BE" ]] && ARGS+=(-DFRANK_VGA_BACKEND="$BE")
     echo ""
     echo -e "${CYAN}Building: $CONFIG${NC}"
@@ -138,7 +141,7 @@ if [[ $PUBLISH -eq 1 ]]; then
     TAG="v${VERSION_DOT}"
     NOTES="$RELEASE_DIR/notes_${VERSION}.md"
     cat > "$NOTES" <<NOTES_EOF
-Duke Nukem 3D (3D Realms, 1996) on one RP2350 with 8 MB of PSRAM: HDMI, VGA or composite video, sound on HDMI or the board's DAC, OPL music, USB keyboard, mouse and gamepad, the F12 settings in the game's own look. Built on [frank-sdk](https://github.com/rh1tech/frank-sdk).
+Duke Nukem 3D (3D Realms, 1996), and NAM on its engine, on one RP2350 with 8 MB of PSRAM: HDMI, VGA or composite video, sound on HDMI or the board's DAC, OPL music, USB keyboard, mouse and gamepad, the F12 settings in the game's own look. Built on [frank-sdk](https://github.com/rh1tech/frank-sdk).
 
 ${CHANGES:+
 **Changes**
@@ -147,7 +150,7 @@ ${CHANGES}
 }
 **Firmware**
 
-\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 378 (or 252) is not, for a board that does not take 504.
+\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 378 (or 252) is not; the UKTailwind (\`tw\`) runs 378 at most; its \`dvi\` comes at 378 and at 252, the Waveshare Z0's at 504, 378 and 252.
 
 | Board | |
 |---|---|
@@ -167,7 +170,7 @@ Every board needs 8 MB of PSRAM. The M2 builds (HDMI, VGA, composite) are tested
 **Install**
 
 1. Hold BOOTSEL, plug the board in and copy the firmware for your board and output to the RP2350 drive (or \`picotool load -f FILE.uf2\`).
-2. Copy DUKE3D.GRP (Atomic Edition 1.4/1.5, registered 1.3d or shareware) to \`/duke3d\` on the SD card (FAT32 or exFAT); DUKE.RTS is optional.
+2. Copy DUKE3D.GRP (Atomic Edition 1.4/1.5, registered 1.3d or shareware) to \`/duke3d\` on the SD card (FAT32 or exFAT); DUKE.RTS is optional. For NAM, NAM.GRP and GAME.CON (NAM.RTS optional) go to \`/nam\`; with both games on the card the boot screen asks which one to start.
 3. Start the board. F12 (or a gamepad's Select+Start) opens the settings.
 
 No game data is included.
