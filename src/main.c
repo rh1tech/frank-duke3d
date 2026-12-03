@@ -102,6 +102,41 @@ void frank_frame_shown(const uint8_t *frame) {
  *                no tearing); the default, but off with ticks= (benchmarks)
  *   args=...     more command-line words for the game, e.g. a benchmark demo:
  *                args=-dbench1.dmo */
+/* frank-duke: the game's folder: /duke3d with DUKE3D.GRP, or NAM (TNT Team's
+ * Duke 3D total conversion, 1998) from /nam with NAM.GRP, started with -nam
+ * (JFDuke3D's NAM mode): NAM when it is the only one on the card, or when
+ * /duke3d/frank.cfg says game=nam. frank.cfg is the /duke3d one whenever
+ * that folder is there. */
+static const char *game_dir = "/duke3d";
+static bool game_nam, have_duke, have_nam;
+
+static bool cfg_says_nam(void) {
+    FIL f;
+    char line[64];
+    bool nam = false;
+    if (f_open(&f, "/duke3d/frank.cfg", FA_READ) != FR_OK) return false;
+    while (f_gets(line, sizeof(line), &f))
+        if (!strncmp(line, "game=", 5)) nam = !strncmp(line + 5, "nam", 3);
+    f_close(&f);
+    return nam;
+}
+
+static void choose_game(void) {
+    FILINFO fi;
+    have_duke = f_stat("/duke3d/DUKE3D.GRP", &fi) == FR_OK;
+    have_nam = f_stat("/nam/NAM.GRP", &fi) == FR_OK;
+    game_nam = have_nam && (!have_duke || cfg_says_nam());
+    game_dir = game_nam ? "/nam" : "/duke3d";
+}
+
+static const char *cfg_path(void) {
+    static char p[24];
+    FILINFO fi;
+    const bool duke_dir = f_stat("/duke3d", &fi) == FR_OK;
+    snprintf(p, sizeof(p), "%s/frank.cfg", duke_dir ? "/duke3d" : game_dir);
+    return p;
+}
+
 int frank_demo_menu = 1;
 int frank_vsync = 1;
 static bool memlog_on;
@@ -111,7 +146,7 @@ static void load_frank_cfg(void) {
     FIL f;
     char line[64];
     int vsync_cfg = -1;
-    if (f_open(&f, "/duke3d/frank.cfg", FA_READ) != FR_OK) return;
+    if (f_open(&f, cfg_path(), FA_READ) != FR_OK) return;
     while (f_gets(line, sizeof(line), &f)) {
         int v;
         if (sscanf(line, "demomenu=%d", &v) == 1) frank_demo_menu = v;
@@ -440,7 +475,7 @@ static void cmd_clk(int argc, char **argv) {
  * by `lines` (the F12 menu saving), everything else kept */
 void frank_cfg_update(const char *const *keys, int nkeys, const char *lines) {
     static char keep[1024] __attribute__((section(".psram_bss")));
-    const char *path = "/duke3d/frank.cfg";
+    const char *path = cfg_path();
     FIL f;
     size_t n = 0;
     keep[0] = 0;
@@ -468,7 +503,7 @@ void frank_restart(void) { frank_reboot_board(); }
 
 static void cmd_cfg(int argc, char **argv) {
     FIL f;
-    const char *path = "/duke3d/frank.cfg";
+    const char *path = cfg_path();
     if (argc >= 3 && !strcmp(argv[1], "set")) {
         if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) { printf("ERR cfg: cannot write %s\n", path); return; }
         for (int i = 2; i < argc; i++) {
@@ -556,6 +591,9 @@ void frank_service(void) {
 static const char *const required_files[] = {
     "DUKE3D.GRP",
 };
+/* NAM: its GRP has the scripts it includes, the main one (GAME.CON) is a
+ * file of its own; NAM.RTS is optional */
+static const char *const nam_files[] = { "NAM.GRP", "GAME.CON" };
 #define N_REQUIRED (sizeof(required_files) / sizeof(required_files[0]))
 
 /* Missing files in /duke3d, listed into `out` (NULL: just count). */
@@ -563,14 +601,16 @@ static int missing_files(char *out, size_t out_size) {
     int n = 0;
     size_t len = 0;
     if (out && out_size) out[0] = 0;
-    for (unsigned i = 0; i < N_REQUIRED; i++) {
+    const unsigned nreq = game_nam ? 2 : N_REQUIRED;
+    for (unsigned i = 0; i < nreq; i++) {
         char path[32];
         FILINFO fi;
-        snprintf(path, sizeof(path), "/duke3d/%s", required_files[i]);
+        const char *const name = game_nam ? nam_files[i] : required_files[i];
+        snprintf(path, sizeof(path), "%s/%s", game_dir, name);
         if (f_stat(path, &fi) == FR_OK && fi.fsize > 0) continue;
         n++;
         if (out && len + 16 < out_size)
-            len += (size_t)snprintf(out + len, out_size - len, "%s ", required_files[i]);
+            len += (size_t)snprintf(out + len, out_size - len, "%s ", name);
     }
     return n;
 }
@@ -612,10 +652,58 @@ static void wait_for_data(void) {
     while (n) {
         const uint64_t until = time_us_64() + 2000000;
         while (time_us_64() < until) any_key();
-        n = sd_mount() ? missing_files(NULL, 0) : (int)N_REQUIRED;
+        n = sd_mount() ? (choose_game(), missing_files(NULL, 0)) : (int)N_REQUIRED;
     }
     shell_welcome();
     shell_printf("Game data found.\n");
+}
+
+/* frank-duke: the card has Duke and NAM: which one, on the welcome screen.
+ * Up/Down (or D/N) and Enter on a USB keyboard, a gamepad's d-pad and A or
+ * Start, or the console's `key` (c8, d0, 1c); the last one chosen is
+ * selected first (frank.cfg's game=). */
+extern char keystatus[256];
+
+static bool ask_game(void) {
+    static const char *const items[2] = { "Duke Nukem 3D", "NAM" };
+    static const char *const hint = "Up/Down, Enter";
+    int sel = cfg_says_nam() ? 1 : 0;
+    uint32_t pad_was = frank_input_pad(0);
+    bool chosen = false;
+    shell_choice("Which game?", items, 2, sel, hint);
+    while (!chosen) {
+        frank_watchdog_feed();
+        frank_input_poll();
+        console_set_commands(cmds);
+        console_service();
+        int move = 0;
+        frank_key_t ev;
+        while (frank_input_key(&ev)) {
+            if (!ev.down) continue;
+            if (ev.key == 0x52) move = -1;                       /* up */
+            else if (ev.key == 0x51) move = 1;                   /* down */
+            else if (ev.key == 0x07) { sel = 0; chosen = true; } /* D */
+            else if (ev.key == 0x11) { sel = 1; chosen = true; } /* N */
+            else if (ev.key == 0x28 || ev.key == 0x58 || ev.key == 0x2c) chosen = true;
+        }
+        const uint32_t pad = frank_input_pad(0), pressed = pad & ~pad_was;
+        pad_was = pad;
+        if (pressed & FRANK_PAD_UP) move = -1;
+        if (pressed & FRANK_PAD_DOWN) move = 1;
+        if (pressed & (FRANK_PAD_SOUTH | FRANK_PAD_START)) chosen = true;
+        /* the console's `key` (Build scancodes) */
+        if (keystatus[0xc8]) { keystatus[0xc8] = 0; move = -1; }
+        if (keystatus[0xd0]) { keystatus[0xd0] = 0; move = 1; }
+        if (keystatus[0x1c]) { keystatus[0x1c] = 0; chosen = true; }
+        if (move) {
+            sel = (sel + move + 2) % 2;
+            shell_choice("Which game?", items, 2, sel, hint);
+        }
+    }
+    shell_choice("Which game?", items, 2, sel, NULL);
+    static const char *const keys[] = { "game=" };
+    frank_cfg_update(keys, 1, sel ? "game=nam\n" : "game=duke\n");
+    return sel == 1;
 }
 
 /* A fatal game error (ThrowError): its message on the error screen until a
@@ -718,7 +806,8 @@ int main(void) {
     if (sd_mount()) {
         FIL f;
         char line[64];
-        if (f_open(&f, "/duke3d/frank.cfg", FA_READ) == FR_OK) {
+        choose_game();
+        if (f_open(&f, cfg_path(), FA_READ) == FR_OK) {
             while (f_gets(line, sizeof(line), &f))
                 if (!strncmp(line, "tvpal=", 6)) settings_cfg_line(line);
             f_close(&f);
@@ -744,17 +833,26 @@ int main(void) {
     shell_printf("USB: the development console (no keyboard).\n");
 #endif
     wait_for_sd();
+    choose_game();
+    if (have_duke && have_nam) {   /* both on the card: the player picks */
+        game_nam = ask_game();
+        game_dir = game_nam ? "/nam" : "/duke3d";
+    }
     wait_for_data();
-    shell_printf("SD card: /duke3d holds the game data.\n");
-    f_chdir("/duke3d");
+    shell_printf("SD card: %s holds the game data.\n", game_dir);
+    f_chdir(game_dir);
     load_frank_cfg();
     settings_apply();   /* the F12 menu's sound settings: the output opens here, on core 0 */
-    shell_highlight("Starting Duke Nukem 3D...\n");
+    shell_highlight(game_nam ? "Starting NAM...\n" : "Starting Duke Nukem 3D...\n");
     shell_end(2000);
 
     /* the game's command line: frank.cfg's args= words after the defaults */
     static const char *argv[16] = { "duke3d", "-nosetup" };
     int argc = 2;
+    if (game_nam) {
+        argv[argc++] = "-nam";
+        argv[argc++] = "-xGAME.CON";   /* NAM's main script (JFDuke3D's NAM mode wants nam.con) */
+    }
     for (char *w = strtok(cfg_args, " \t"); w && argc < 15; w = strtok(NULL, " \t")) argv[argc++] = w;
     argv[argc] = NULL;
     if (cfg_args[0]) printf("game arguments from frank.cfg: %d\n", argc - 2);

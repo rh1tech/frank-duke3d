@@ -617,3 +617,24 @@ void shell_errorf(const char *fmt, ...) {
     log_vprint(C_ERR, fmt, ap);
     va_end(ap);
 }
+
+/* frank-duke: a choice in the log's box (which game, when the card has
+ * both): `title`, then the items, the selected one marked and highlighted,
+ * a hint under them. Drawn again for every change; the log goes on below
+ * it afterwards. */
+void shell_choice(const char *title, const char *const *items, int n, int sel, const char *hint) {
+    if (!scr) return;
+    fill(TX0, log_y0, TX1, log_y0 + 9 * log_rows, C_PANEL);
+    int y = log_y0;
+    text(TX0, y, title, C_TEXT);
+    y += 12;
+    for (int i = 0; i < n; i++, y += 10) {
+        if (i == sel) text(TX0 + 8, y, ">", C_HI);
+        text(TX0 + 24, y, items[i], i == sel ? C_HI : C_DIM);
+    }
+    if (hint) text(TX0, y + 4, hint, C_DIM);
+    log_row = (y + 14 - log_y0) / 9;
+    if (log_row >= log_rows) log_row = log_rows - 1;
+    log_col = 0;
+}
+

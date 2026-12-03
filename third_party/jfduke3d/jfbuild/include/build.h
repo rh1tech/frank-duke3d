@@ -66,7 +66,9 @@ extern "C" {
 // frank-duke: the board draws 320x200 only; the per-column and per-row
 // tables shrink to that, and the hot ones fit in SRAM (memmap_duke.ld)
 #define MAXXDIM 320
-#define MAXYDIM 200
+// frank-duke: the tilted view (dying, screen tilt) renders to a 320x320 tile
+// (game.c TILE_TILT): its rows index the per-row tables
+#define MAXYDIM 320
 #elif defined(NB_SMALL)
 #define MAXXDIM 1600
 #define MAXYDIM 1200

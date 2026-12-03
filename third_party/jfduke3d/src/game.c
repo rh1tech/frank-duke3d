@@ -7929,6 +7929,8 @@ int app_main(int argc, char const * const argv[])
     }
     if (gametype == GAMEGRP_GAME_NAM) {
         strcpy(defaultconfilename, "nam.con");
+        // frank-duke: NAM's remote ridicule file is NAM.RTS
+        if (!Bstrcasecmp(ud.rtsname, "DUKE.RTS")) Bstrcpy(ud.rtsname, "NAM.RTS");
     }
 
     FreeGroups();

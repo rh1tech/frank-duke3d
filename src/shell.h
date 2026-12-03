@@ -31,6 +31,9 @@ void shell_highlight(const char *fmt, ...);
 void shell_errorf(const char *fmt, ...);
 /* The game's own boot messages, dim, into the log only. */
 void shell_puts_quiet(const char *s);
+/* A choice of n items in the log's box, `sel` highlighted (frank-duke: the
+ * game, when the card has Duke and NAM). */
+void shell_choice(const char *title, const char *const *items, int n, int sel, const char *hint);
 
 #ifdef __cplusplus
 }
