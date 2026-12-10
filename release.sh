@@ -150,7 +150,7 @@ ${CHANGES}
 }
 **Firmware**
 
-\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 252 is not.
+\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; every image runs at 504 MHz (overclocked).
 
 | Board | |
 |---|---|
