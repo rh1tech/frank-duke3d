@@ -16,7 +16,7 @@
 #
 # Output: release/<board>_frank-duke3d_<output>_<MHz>_A_BB.uf2, every
 # variant of tools/release_matrix.sh (frank-idtech1's boards and outputs:
-# M1 M2 NA NB FZ FN Z0 PC TW AF OL on HDMI and DVI, VGA on M1/M2/PC, composite on
+# M1 M2 NA NB FZ FN Z0 PC AF OL on HDMI and DVI, VGA on M1/M2/PC, composite on
 # M2; overclocked and not). All on frank-sdk, the USB port a
 # keyboard/mouse/gamepad host. The M2 builds (HDMI, VGA, composite) run on
 # hardware; the others are built, not run.
@@ -150,7 +150,7 @@ ${CHANGES}
 }
 **Firmware**
 
-\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 378 (or 252) is not; the UKTailwind (\`tw\`) runs 378 at most; its \`dvi\` comes at 378 and at 252, the Waveshare Z0's at 504, 378 and 252.
+\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; 504 MHz is overclocked, 252 is not.
 
 | Board | |
 |---|---|
@@ -161,7 +161,6 @@ ${CHANGES}
 | \`fn\` | FRANK Nano |
 | \`z0\` | Waveshare RP2350-PiZero |
 | \`pc\` | Olimex PICO-PC + Pico 2 with PSRAM (HDMI, VGA) |
-| \`tw\` | UKTailwind Pico Computer 3 |
 | \`af\` | Adafruit Fruit Jam |
 | \`ol\` | Olimex RP2350pc |
 
