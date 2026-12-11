@@ -16,7 +16,8 @@
 #
 # Output: release/<board>_frank-duke3d_<output>_<MHz>_A_BB.uf2, every
 # variant of tools/release_matrix.sh (frank-idtech1's boards and outputs:
-# M1 M2 NA NB FZ FN Z0 PC AF OL on HDMI and DVI, VGA on M1/M2/PC, composite on
+# M1 M2 NA NB FZ FN Z0 PC AF OL on HDMI (plain DVI while the sound is not on
+# HDMI; no DVI images), VGA on M1/M2/PC, composite on
 # M2; overclocked and not). All on frank-sdk, the USB port a
 # keyboard/mouse/gamepad host. The M2 builds (HDMI, VGA, composite) run on
 # hardware; the others are built, not run.
@@ -150,7 +151,7 @@ ${CHANGES}
 }
 **Firmware**
 
-\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\`, \`dvi\` (plain DVI on PIO for older DVI monitors; the sound on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; every image runs at 504 MHz (overclocked).
+\`<board>_frank-duke3d_<output>_<MHz>_${VERSION}.uf2\`: the output is \`hdmi\` (plain DVI, for older DVI monitors, while the sound is on the board's DAC), \`vga\` (HSTX), \`vgapio\` (VGA on PIO) or \`composite\`; every image runs at 504 MHz (overclocked).
 
 | Board | |
 |---|---|

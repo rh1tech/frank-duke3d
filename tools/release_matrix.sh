@@ -10,7 +10,7 @@ DUKE_CONFIGS=()
 # Heavy game: 504 MHz only. It is not playable at 252 MHz, so no 252 (or
 # 378) MHz image is ever released.
 for mhz in 504; do
-    for b in M1 M2 NA NB FZ FN Z0 PC AF OL; do DUKE_CONFIGS+=("$b hdmi $mhz" "$b dvi $mhz"); done
+    for b in M1 M2 NA NB FZ FN Z0 PC AF OL; do DUKE_CONFIGS+=("$b hdmi $mhz"); done
     DUKE_CONFIGS+=("M2 vga $mhz hstx" "M2 vga $mhz pio" "PC vga $mhz hstx" "PC vga $mhz pio" "M1 vga $mhz pio")
 done
 DUKE_CONFIGS+=("M2 composite ON")
