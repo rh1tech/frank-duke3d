@@ -36,6 +36,8 @@ void settings_apply(void);
 settings_t *settings_board(void);
 /* frank.cfg's lines for the board's settings rewritten, the others kept */
 void settings_save(void);
+/* From the input poll: after DEL at power-on (DVI), the sound off HDMI */
+void settings_dvi_check(void);
 
 /* The sound outputs of this board */
 int settings_out_count(void);

@@ -263,6 +263,7 @@ static uint32_t repeat_due_us;
 
 static void poll_usb(void) {
     frank_input_poll();
+    settings_dvi_check();   /* DEL at power-on: the sound off HDMI */
     frank_key_t ev;
     while (frank_input_key(&ev)) {
         const int code = hid_to_build[ev.key];

@@ -20,6 +20,7 @@
 #include "font6x8.h"
 #include "driver_frank.h"
 #include "frank/audio.h"
+#include "frank/video.h"
 #include "frank/input.h"
 
 #define PSRAM_BSS __attribute__((section(".psram_bss")))
@@ -70,8 +71,19 @@ bool settings_out_ok(int i) {
 static settings_t cfg PSRAM_BSS, cfg_saved PSRAM_BSS;
 static bool cfg_loaded PSRAM_BSS;
 
+/* The board's DAC (or PWM, the codec, the HAT) by default, HDMI only on a
+ * board with none: with the sound off HDMI the picture is plain DVI, which
+ * every monitor shows (frank-sdk) */
+static int default_out(void) {
+    for (int i = 0; i < N_OUT; i++)
+        if (out_kinds[i] != FRANK_AUDIO_HDMI && settings_out_ok(i)) return i;
+    return 0;
+}
+
+static bool hdmi_loaded;   /* frank.cfg had the sound on HDMI */
+
 static void cfg_defaults(void) {
-    cfg.audio = 0;
+    cfg.audio = default_out();
     cfg.volume = 5;
     cfg.stereo = 0;
     cfg.mouse = 10;
@@ -91,7 +103,10 @@ settings_t *settings_board(void) {
 void settings_cfg_line(const char *line) {
     int v;
     if (!cfg_loaded) cfg_defaults();
-    if (sscanf(line, "audio=%d", &v) == 1) cfg.audio = clampi(v, 0, N_OUT - 1);
+    if (sscanf(line, "audio=%d", &v) == 1) {
+        cfg.audio = clampi(v, 0, N_OUT - 1);
+        hdmi_loaded = out_kinds[cfg.audio] == FRANK_AUDIO_HDMI;
+    }
     if (sscanf(line, "volume=%d", &v) == 1) cfg.volume = clampi(v, 0, 10);
     if (sscanf(line, "stereo=%d", &v) == 1) cfg.stereo = clampi(v, 0, 2);
     if (sscanf(line, "mouse=%d", &v) == 1) cfg.mouse = clampi(v, 1, 30);
@@ -128,6 +143,23 @@ void settings_save(void) {
     snprintf(lines, sizeof(lines), "audio=%d\nvolume=%d\nstereo=%d\nmouse=%d\nmouseinvert=%d\nshowfps=%d\nvsync=%d\ntvpal=%d\n",
              cfg.audio, cfg.volume, cfg.stereo, cfg.mouse, cfg.invert, cfg.showfps, frank_vsync, cfg.tvpal);
     frank_cfg_update(keys, (int)(sizeof(keys) / sizeof(keys[0])), lines);
+}
+
+/* DEL held at power-on (frank-sdk: plain DVI this boot, no HDMI sound): the
+ * sound back to the default and saved, so the next boots start in DVI too */
+void settings_dvi_check(void) {
+    static bool done;
+    if (done || !frank_video_dvi_forced()) return;
+    done = true;
+    if (out_kinds[cfg.audio] == FRANK_AUDIO_HDMI) {
+        cfg.audio = default_out();
+        settings_apply();
+    }
+    if (hdmi_loaded) {
+        hdmi_loaded = false;
+        settings_save();
+        printf("sound: DEL at power-on: %s, saved\n", out_names[cfg.audio]);
+    }
 }
 
 /* ---- The menu's keys ---- */
